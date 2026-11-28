@@ -699,13 +699,14 @@ export function init(ctx) {
   $("plan-back-to-episode").addEventListener("click", () => {
     if (episode && ctx.store.view(episode)) ctx.editEpisode(episode);
   });
-  adjust.addEventListener("close", () => {
+  function restoreAdjustmentFocus() {
     if (adjust.open || !adjustment) return;
     const { opener, focusKey } = adjustment;
     const moved = focusKey && root.querySelector(`[data-key="${CSS.escape(focusKey)}"]`);
     adjustment = null;
     (moved || (opener?.isConnected ? opener : $("plan-add"))).focus({ preventScroll: true });
-  });
+  }
+  adjust.addEventListener("close", restoreAdjustmentFocus);
   $("plan-adjust-form").addEventListener("submit", (event) => {
     event.preventDefault();
     if (!adjustment || !writable(ctx) || $("plan-adjust-save").disabled) return;
@@ -778,6 +779,7 @@ export function init(ctx) {
       );
     } else ctx.toast(`Keeping ${current.a}.`);
     adjust.close();
+    restoreAdjustmentFocus();
   });
   function openDay(day, captureId = null) {
     episode = captureId;
