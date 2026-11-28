@@ -39,7 +39,7 @@ node -p 'JSON.stringify(require("./test/fixtures/energy-and-symptom-week.json").
 | Thursday 19 Nov, notices a change at 11:00 and later estimates 10:30           | Existing `when` is onset. It cannot distinguish capture time from the later estimate.                                                                           | One record with immutable capture time and optional estimate, available after offline replay.                                          |
 | Thursday to Friday, moves food shop and keeps the 12:00 work call              | Plans are separate `p-…` documents. Thursday breakfast is already a Day Entry costing one spoon. The keyboard move relocates the shop; the call stays reserved. | Stage 3 provides an explicit move with a preview and optional link, preserving one reservation and actual usage across retry and Undo. |
 
-The Thursday example begins with 10 spoons of Allowance, one used and five committed. Moving the three-spoon shop leaves two committed on Thursday and increases Friday’s committed cost from one to four. The fixture includes no real health records.
+The Stage 1 layouts use 10 spoons of Allowance, one used and five committed on Thursday. Stage 3 extends the fictional week with a repeat shop on Friday and a Thursday dinner that can be swapped for a cheaper saved activity. In that fixture, moving the three-spoon shop leaves six committed on Thursday and increases Friday’s committed cost from four to seven. The fixture contains only fictional records.
 
 ## Save, replay and sharing
 

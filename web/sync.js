@@ -12,6 +12,8 @@ import {
   validateSettings,
   normaliseSettings,
   identifyEntries,
+  applyPlanMove,
+  planMoveState,
 } from "./model.js";
 
 const BASE_HEADERS = { "X-Requested-With": "jiggered" };
@@ -192,13 +194,17 @@ export function createStore({
 
   function view(id) {
     let body = base[id];
-    for (const op of pending) if (op.id === id) body = applyOp(op, body);
+    for (const op of pending) {
+      if (op.type === "planMove" && op.arg.to === id) body = applyPlanMove(op, body, id);
+      else if (op.id === id) body = applyOp(op, body);
+    }
     return body;
   }
 
   function all() {
     const out = {};
-    for (const id of new Set([...Object.keys(base), ...pending.map((o) => o.id)])) {
+    const ids = pending.flatMap((op) => (op.type === "planMove" ? [op.id, op.arg.to] : [op.id]));
+    for (const id of new Set([...Object.keys(base), ...ids])) {
       const v = view(id);
       if (v !== undefined) out[id] = v;
     }
@@ -390,6 +396,73 @@ export function createStore({
     notify();
   }
 
+  async function sendPlanMove(op) {
+    const {
+      id,
+      n,
+      arg: { to },
+    } = op;
+    const dayFrom = "d-" + id.slice(2),
+      dayTo = "d-" + to.slice(2);
+    for (let attempt = 0; attempt < MAX_CONFLICTS; attempt++) {
+      const state = planMoveState(op, base[id], base[to], base[dayFrom], base[dayTo]);
+      if (state === "saved") {
+        settle(id, base[id], revs[id], n);
+        return;
+      }
+      if (state === "conflict") {
+        dropBatch(
+          id,
+          n,
+          "The planned activity changed elsewhere or the destination is full. Review both days.",
+        );
+        return;
+      }
+      const plans = Object.fromEntries(
+        [id, to].map((key) => [
+          key,
+          { rev: revs[key] || 0, body: applyPlanMove(op, base[key], key) },
+        ]),
+      );
+      const res = await doFetch("/api/docs/plan-move", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { ...HEADERS(), "Content-Type": "application/json" },
+        signal: timeout(),
+        body: JSON.stringify({
+          plans,
+          days: { [dayFrom]: revs[dayFrom] || 0, [dayTo]: revs[dayTo] || 0 },
+        }),
+      });
+      if (stopped) throw new Stop();
+      if (res.status === 200) {
+        const revisions = await res.json();
+        if (stopped) throw new Stop();
+        adopt(to, revisions[to], plans[to].body);
+        settle(id, plans[id].body, revisions[id], n);
+        return;
+      }
+      if (res.status === 409) {
+        const snapshot = await res.json();
+        if (stopped) throw new Stop();
+        for (const key of [id, to, dayFrom, dayTo])
+          adopt(key, snapshot[key].rev, snapshot[key].body);
+        continue;
+      }
+      if (res.status === 401) {
+        onAuthLost();
+        await clear();
+        throw new Stop();
+      }
+      if (res.status < 500 && ![408, 425, 429].includes(res.status)) {
+        dropBatch(id, n, await reason(res));
+        return;
+      }
+      throw new Error("HTTP " + res.status);
+    }
+    throw new Error("Plan move kept conflicting");
+  }
+
   async function drain() {
     if (stopped || readOnly() || restoring) return;
     if (retryTimer) {
@@ -400,8 +473,17 @@ export function createStore({
     notify();
     try {
       while (pending.length) {
-        const id = pending[0].id;
-        const batch = pending.filter((o) => o.id === id);
+        const first = pending[0];
+        if (first.type === "planMove") {
+          await sendPlanMove(first);
+          continue;
+        }
+        const id = first.id;
+        // A two-plan move is a barrier for both plans and their actual days.
+        const boundary = pending.findIndex((op) => op.type === "planMove");
+        const batch = (boundary < 0 ? pending : pending.slice(0, boundary)).filter(
+          (op) => op.id === id,
+        );
         const last = batch[batch.length - 1],
           lastN = last.n,
           creating = batch[0].type === "createEpisode",

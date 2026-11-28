@@ -183,6 +183,7 @@
               Something changed
             </button>
             <button class="secondary" type="button" id="capture-detail" hidden>Add detail</button>
+            <button class="secondary" type="button" id="capture-adjust" hidden>Adjust today</button>
             <button class="x" type="button" id="capture-undo" hidden>Undo capture</button>
           </div>
           <p class="meta" id="capture-hint">Records the time now. You can add details later.</p>
@@ -469,6 +470,7 @@
           </div>
           <form id="epform" novalidate>
             <p class="meta" id="ep-captured" hidden></p>
+            <button class="secondary" type="button" id="ep-plan" hidden>Adjust today</button>
             <label class="toggle" id="ep-change-row" hidden>
               <input type="checkbox" id="ep-change" /> Change from usual
             </label>
@@ -645,6 +647,42 @@
           </div>
           <div id="plan-forecast" aria-live="polite" aria-atomic="true"></div>
           <div id="plan-list"></div>
+          <button class="secondary" type="button" id="plan-back-to-episode" hidden>
+            Back to symptom entry
+          </button>
+          <dialog class="confirm-dialog" id="plan-adjust" aria-labelledby="plan-adjust-title">
+            <form id="plan-adjust-form">
+              <h2 id="plan-adjust-title"></h2>
+              <label class="field"
+                >What would you like to do?
+                <select id="plan-adjust-action">
+                  <option value="keep">Keep</option>
+                  <option value="move">Move</option>
+                  <option value="swap">Swap</option>
+                </select>
+              </label>
+              <label class="field" id="plan-adjust-date-row" hidden
+                >Destination day
+                <input type="date" id="plan-adjust-date" />
+              </label>
+              <label class="field" id="plan-adjust-swap-row" hidden
+                >Easier activity
+                <select id="plan-adjust-swap"></select>
+              </label>
+              <div id="plan-adjust-preview">
+                <div id="plan-adjust-summary" role="status"></div>
+                <div id="plan-adjust-commitments"></div>
+              </div>
+              <label class="toggle" id="plan-adjust-link-row" hidden>
+                <input type="checkbox" id="plan-adjust-link" /> Link this adjustment to the symptom
+                entry
+              </label>
+              <div class="row confirm-actions">
+                <button class="primary" type="submit" id="plan-adjust-save">Confirm</button>
+                <button class="secondary" type="button" id="plan-adjust-cancel">Cancel</button>
+              </div>
+            </form>
+          </dialog>
           <div id="plan-recovery-options"></div>
           <form id="plan-form" class="plan-form" novalidate hidden>
             <h3 id="plan-form-title">Add to your plan</h3>

@@ -96,6 +96,7 @@ export function init(ctx) {
   $("capture-detail").addEventListener("click", () => {
     if (capture) ctx.editEpisode(capture.id);
   });
+  $("capture-adjust").addEventListener("click", () => ctx.adjustPlan(capture.id));
   $("capture-undo").addEventListener("click", () => {
     if (!capture) return;
     const failure = ctx.store
@@ -149,6 +150,7 @@ export function init(ctx) {
     const visible = capture && !capture.undo && outcome !== "discarded";
     const record = visible && ctx.store.view(capture.id);
     $("capture-detail").hidden = !record || outcome === "failed";
+    $("capture-adjust").hidden = !record || outcome === "failed";
     $("capture-undo").hidden =
       !visible ||
       (outcome !== "failed" &&

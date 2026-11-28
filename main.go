@@ -440,6 +440,7 @@ func (s *server) docRoutes(mux *http.ServeMux, auth, admin func(http.HandlerFunc
 	mux.Handle("PUT /api/admin/defaults", admin(s.productPutDefaults))
 	mux.Handle("GET /api/docs", auth(s.listDocs))
 	mux.Handle("PUT /api/docs/{id}", auth(s.putDoc))
+	mux.Handle("POST /api/docs/plan-move", auth(s.savePlanMove))
 	mux.Handle("DELETE /api/docs/{id}", auth(s.deleteDoc))
 	mux.Handle("GET /api/export", auth(s.exportDocs))
 	mux.Handle("POST /api/import", auth(s.importDocs))

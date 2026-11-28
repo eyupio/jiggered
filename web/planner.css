@@ -1094,6 +1094,36 @@
   margin: 0 0 var(--space-5);
   overflow-wrap: anywhere;
 }
+@media (max-width: 360px) {
+  #plan-adjust {
+    inset: 16px auto auto 16px;
+    margin: 0;
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+  }
+}
+#plan-adjust-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+#plan-adjust-form input,
+#plan-adjust-form select {
+  min-inline-size: 0;
+}
+#plan-adjust-preview p {
+  margin-block: 0;
+}
+#plan-adjust-preview ul {
+  padding-inline-start: var(--space-5);
+}
+#plan-adjust-link-row:not([hidden]) {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  gap: var(--space-2);
+}
+[data-plan-action="adjust"] {
+  min-height: 44px;
+}
 .confirm-actions {
   justify-content: flex-end;
   gap: var(--space-2-5);

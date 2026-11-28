@@ -127,22 +127,73 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   }
 
   await pages[0].open("plan");
-  await desktop.locator("#plan-span").selectOption("3");
   const { entry, from, to } = expected.shopMove;
-  const moved = desktop.locator(`#plan-board [data-key="${from}|${entry}"]`);
-  await moved.focus();
-  await moved.press("ArrowRight");
-  await desktop.locator(`#plan-board [data-key="${to}|${entry}"]`).waitFor();
+  const planList = desktop.locator("#plan-list");
+  const confirm = desktop.locator("#plan-adjust-save");
+  await planList.getByRole("button", { name: "Adjust Work call" }).press("Enter");
+  await confirm.press("Enter");
+  assert.deepEqual(await exportAccount(desktop), baseline, "keeping the call does not log it");
+  const adjustShop = () =>
+    planList.getByRole("button", { name: "Adjust Food shop" }).press("Enter");
+  await adjustShop();
+  await desktop.locator("#plan-adjust-action").selectOption("move");
+  await desktop.locator("#plan-adjust-date").fill(to);
+  const previewText = desktop.locator("#plan-adjust-preview");
+  assert.match(await previewText.textContent(), /Walk to post box/);
+  assert.match(await previewText.textContent(), /Projected after the move: 3 spoons/);
+  await harness.screenshot(desktop, "stage3-move-desktop.png");
+  const moveSaved = () =>
+    desktop.waitForResponse(
+      (response) => response.url().endsWith("/api/docs/plan-move") && response.ok(),
+    );
+  const firstMove = moveSaved();
+  await confirm.press("Enter");
+  await firstMove;
+  const undoMove = moveSaved();
+  await desktop.locator("#toastbar").getByRole("button", { name: "Undo" }).press("Enter");
+  await undoMove;
+  await saved(desktop);
+  assert.deepEqual(await exportAccount(desktop), baseline, "Undo returns both reservations");
+
+  // The server commits both documents, but the first response disappears.
+  let replied;
+  const lostReply = new Promise((resolve) => {
+    replied = resolve;
+  });
+  const moveRoute = "**/api/docs/plan-move";
+  await desktop.route(
+    moveRoute,
+    async (route) => {
+      const response = await route.fetch();
+      await route.abort();
+      replied(response.status());
+    },
+    { times: 1 },
+  );
+  await adjustShop();
+  await desktop.locator("#plan-adjust-action").selectOption("move");
+  const retry = desktop.waitForResponse(
+    (response) => response.url().endsWith("/api/docs/plan-move") && response.status() === 409,
+  );
+  await confirm.press("Enter");
+  assert.equal(await lostReply, 200);
+  await retry;
   await saved(desktop);
   const exported = await exportAccount(desktop);
   assert.deepEqual(
     exported[`p-${from}`].entries,
-    baseline[`p-${from}`].entries.filter(({ id }) => id === expected.keepCall.entry),
+    baseline[`p-${from}`].entries.filter(({ id }) => id !== entry),
     "the shop releases its reservation while the call stays",
   );
   assert.deepEqual(
     exported[`p-${to}`].entries,
-    [...baseline[`p-${to}`].entries, baseline[`p-${from}`].entries.find(({ id }) => id === entry)],
+    [
+      ...baseline[`p-${to}`].entries,
+      {
+        ...baseline[`p-${from}`].entries.find(({ id }) => id === entry),
+        adjustments: [{ action: "move", from, to, activity: "Food shop" }],
+      },
+    ],
     "one shop reservation appears on the destination date",
   );
   assert.deepEqual(exported[`d-${from}`], baseline[`d-${from}`], "actual usage is unchanged");
@@ -257,6 +308,40 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   });
   assert.ok(restored.ok());
   assert.deepEqual(await exportAccount(phone), finished);
+  await phone.reload();
+  await loaded(phone);
+  await phone.locator("#t-history").tap();
+  if ((await section.getAttribute("open")) == null) await section.locator("summary").tap();
+  const captureRow = phone
+    .locator("#eps .ep")
+    .filter({ has: phone.locator(`[data-id="${captureId}"]`) });
+  assert.doesNotMatch(await captureRow.textContent(), /Linked plan adjustment/);
+  await captureRow.getByRole("button", { name: "Edit" }).tap();
+  await phone.locator("#ep-plan").tap();
+  await phone.locator("#plan-list").getByRole("button", { name: "Adjust Cook dinner" }).tap();
+  await phone.locator("#plan-adjust-action").selectOption("swap");
+  await phone.locator("#plan-adjust-swap").selectOption(expected.dinnerSwap.name);
+  const link = phone.locator("#plan-adjust-link");
+  assert.equal(await link.isChecked(), false);
+  await harness.screenshot(phone, "stage3-swap-phone.png");
+  await link.check();
+  const swapSaved = phone.waitForResponse(
+    (response) => response.url().endsWith(`/api/docs/p-${from}`) && response.ok(),
+  );
+  await phone.locator("#plan-adjust-save").tap();
+  await swapSaved;
+  await saved(phone);
+  const swapped = await exportAccount(phone);
+  const dinner = swapped[`p-${from}`].entries.find((item) => item.id === expected.dinnerSwap.entry);
+  assert.equal(dinner.a, expected.dinnerSwap.name);
+  assert.equal(dinner.c, expected.dinnerSwap.cost);
+  assert.equal(dinner.adjustments[0].episode, captureId);
+  assert.deepEqual(swapped[`d-${from}`], baseline[`d-${from}`]);
+  await phone.locator("#t-history").tap();
+  if ((await section.getAttribute("open")) == null) await section.locator("summary").tap();
+  assert.match(await captureRow.textContent(), /Swapped Cook dinner for Soup and toast/);
+  assert.doesNotMatch(await captureRow.textContent(), /Food shop/);
+
   // Keep the text-scaling probe separate from the native-size touch walkthrough.
   await phone.reload();
   await loaded(phone);
@@ -274,6 +359,6 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Fictional week: fresh and planner walkthroughs, offline capture and details, Undo, legacy finish, JSON Export and Restore, keyboard move",
+    "Fictional week: fresh and planner walkthroughs, offline capture and details, Undo, legacy finish, JSON Export and Restore, atomic plan move, Undo, keep and linked swap",
   );
 });

@@ -66,6 +66,15 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
         return json({ id: 1, username: "alex", role: "user", must_change_password: false });
       if (pathname === "/api/defaults") return json(defaults);
       if (pathname === "/api/docs") return json(docs);
+      if (pathname === "/api/docs/plan-move" && request.method() === "POST") {
+        const { plans } = request.postDataJSON();
+        const revisions = {};
+        for (const [id, plan] of Object.entries(plans)) {
+          revisions[id] = plan.rev + 1;
+          docs[id] = { rev: revisions[id], body: plan.body };
+        }
+        return json(revisions);
+      }
       if (pathname.startsWith("/api/docs/") && request.method() === "PUT") {
         const id = decodeURIComponent(pathname.slice("/api/docs/".length));
         docs[id] = { rev: (docs[id]?.rev || 0) + 1, body: request.postDataJSON() };
@@ -229,6 +238,7 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
     b = await box(block(page, "p5"));
     const there = await slot(page, d2, 13 * 60);
     await drag(page, { x: b.x + 30, y: b.y + 8 }, { x: there.x, y: there.y + 8 });
+    await page.locator("#plan-adjust-save").click();
     await until(() => entry(docs, d2, "p5")?.t === "13:00", "arrived on the second day");
     await until(() => !entry(docs, d1, "p5"), "left the first day");
     await undo(page);
@@ -325,6 +335,7 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
     await page.keyboard.press("Shift+ArrowDown");
     await until(() => entry(docs, d1, "p3")?.dur === 135, "Shift+Down lengthens it");
     await page.keyboard.press("ArrowRight");
+    await page.locator("#plan-adjust-save").press("Enter");
     await until(
       () => entry(docs, d2, "p3")?.t === "09:30" && !entry(docs, d1, "p3"),
       "Right moves it a day",
@@ -651,7 +662,7 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
 
     // Every block has a remove control. It asks first: Keep it changes nothing, Remove takes the activity off, Undo restores it.
     await reveal();
-    const dialog = page.locator("dialog.confirm-dialog");
+    const dialog = page.getByRole("alertdialog", { name: "Remove this activity?" });
     await block(page, "log:l1", T).locator(".cal-remove").click();
     await dialog.waitFor();
     assert.match(await dialog.textContent(), /Meeting or call/);

@@ -14,6 +14,7 @@ import {
 import {
   listDays,
   listEpisodes,
+  isEpisodeId,
   used,
   capOf,
   daysCsv,
@@ -22,7 +23,7 @@ import {
   summary,
 } from "./model.js";
 
-import { historyRange, historyInsights, HISTORY_RANGES } from "./history-model.js";
+import { historyRange, historyInsights, validDate, HISTORY_RANGES } from "./history-model.js";
 import { chartMarkup, connectCharts } from "./history-charts.js";
 import { normaliseProfile } from "./profile.js";
 import { initMatrix } from "./history-matrix.js";
@@ -563,6 +564,27 @@ export function init(ctx) {
     $("more-days").hidden = days.length <= shown;
     $("nodays").hidden = days.length > 0;
 
+    const adjustments = new Map();
+    for (const [key, plan] of Object.entries(docs)) {
+      if (!key.startsWith("p-") || !Array.isArray(plan.entries)) continue;
+      for (const entry of plan.entries) {
+        if (!Array.isArray(entry.adjustments)) continue;
+        for (const change of entry.adjustments) {
+          if (!change || !isEpisodeId(change.episode) || typeof change.activity !== "string")
+            continue;
+          const label =
+            change.action === "keep"
+              ? `Kept ${change.activity}`
+              : change.action === "move" && validDate(change.to)
+                ? `Moved ${change.activity} to ${fmtDay(change.to, L)}`
+                : change.action === "swap" && typeof change.alternative === "string"
+                  ? `Swapped ${change.activity} for ${change.alternative}`
+                  : "";
+          if (label)
+            adjustments.set(change.episode, [...(adjustments.get(change.episode) || []), label]);
+        }
+      }
+    }
     setHTML(
       $("eps"),
       html`${eps.slice(0, episodesShown).map(
@@ -571,6 +593,7 @@ export function init(ctx) {
       <span class="meta">${[x.changeFromUsual && x.symptoms.length ? "Change from usual" : "", x.onset, x.duration].filter(Boolean).join(" · ")}</span>
       ${(x.before || []).length ? html`<span class="meta">Before: ${x.before.join(", ")}</span>` : ""}
       ${x.notes ? html`<span class="meta">${x.notes}</span>` : ""}
+      ${(adjustments.get(id) || []).map((label) => html`<span class="meta">Linked plan adjustment · ${label}</span>`)}
       <span class="actions"><button class="x edit" data-id="${id}">Edit</button> <button class="x del" data-id="${id}">Delete</button></span></div>`,
       )}`,
     );
