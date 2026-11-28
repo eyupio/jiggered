@@ -173,12 +173,6 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   const target = await captureButton.boundingBox();
   assert.ok(target && target.height >= 44 && target.y + target.height <= 844);
   await harness.screenshot(phone, "capture-today-dark.png");
-  await phone.setViewportSize({ width: 320, height: 844 });
-  await phone.evaluate(() => (document.documentElement.style.fontSize = "200%"));
-  const enlarged = await captureButton.boundingBox();
-  assert.ok(enlarged && enlarged.x >= 0 && enlarged.x + enlarged.width <= 320);
-  await phone.evaluate(() => document.documentElement.style.removeProperty("font-size"));
-  await phone.setViewportSize({ width: 390, height: 844 });
   await handset.setOffline(true);
   await captureButton.tap();
   await phone.locator("#capture-status").filter({ hasText: "queued on this device" }).waitFor();
@@ -197,14 +191,6 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   const captureId = await editCapture.getAttribute("data-id");
   await editCapture.tap();
   assert.equal(await phone.locator("#ep-when").inputValue(), "", "unknown onset remains blank");
-  await phone.setViewportSize({ width: 320, height: 844 });
-  await phone.evaluate(() => (document.documentElement.style.fontSize = "200%"));
-  for (const id of ["ep-title", "ep-when", "ep-change-row", "ep-save", "ep-cancel"]) {
-    const box = await phone.locator(`#${id}`).boundingBox();
-    assert.ok(box && box.x >= 0 && box.x + box.width <= 320, `${id} fits with enlarged text`);
-  }
-  await phone.evaluate(() => document.documentElement.style.removeProperty("font-size"));
-  await phone.setViewportSize({ width: 390, height: 844 });
   await phone.locator("#ep-change").check();
   await phone.locator("#ep-save").tap();
   await phone.locator("#eptoast").filter({ hasText: "queued on this device" }).waitFor();
@@ -217,6 +203,8 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   await phone.locator("#ep-when").fill(expected.changeFromUsual.approximateOnset);
   await phone.locator("#ep-save").tap();
   await phone.locator("#eptoast").filter({ hasText: "Saved." }).waitFor();
+  // Reach the return action by scrolling the form as on a phone.
+  await phone.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   await harness.screenshot(phone, "capture-detail-dark.png");
   await phone.locator("#ep-cancel").tap();
   await phone.locator("#eps .ep").filter({ hasText: "Approximate onset" }).waitFor();
@@ -256,6 +244,21 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   });
   assert.ok(restored.ok());
   assert.deepEqual(await exportAccount(phone), finished);
+  // Keep the text-scaling probe separate from the native-size touch walkthrough.
+  await phone.reload();
+  await loaded(phone);
+  await phone.locator("#t-today").tap();
+  await phone.setViewportSize({ width: 320, height: 844 });
+  await phone.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const enlarged = await phone.locator("#capture-now").boundingBox();
+  assert.ok(enlarged && enlarged.x >= 0 && enlarged.x + enlarged.width <= 320);
+  await phone.locator("#t-history").press("Enter");
+  if ((await section.getAttribute("open")) == null) await section.locator("summary").press("Enter");
+  await phone.locator(`#eps [data-id="${captureId}"].edit`).press("Enter");
+  for (const id of ["ep-title", "ep-when", "ep-change-row", "ep-save", "ep-cancel"]) {
+    const box = await phone.locator(`#${id}`).boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= 320, `${id} fits with enlarged text`);
+  }
   assert.deepEqual(errors, []);
   console.log(
     "Fictional week: fresh and planner walkthroughs, offline capture and details, Undo, legacy finish, JSON Export and Restore, keyboard move",
