@@ -1,6 +1,6 @@
 // Long-list helpers for the activity buttons and the symptom/trigger chips. Pure functions, no DOM, so they can be
 // tested and reused by any future picker (search, favourites, groups and paging are all decided here).
-import { addDays, listDays, listEpisodes } from "./model.js";
+import { addDays, listDays, listEpisodes, episodeWhen } from "./model.js";
 
 export const PICKER = {
   searchFrom: 8, // show a search box once a list is longer than this
@@ -34,11 +34,12 @@ export function usage(docs, today, days = PICKER.favouriteWindow) {
   for (const d of listDays(docs))
     if (d.date >= since)
       for (const e of d.entries) bump(out.acts, e.a, d.date + "T" + (e.t || "00:00"));
-  for (const [, e] of listEpisodes(docs))
-    if (e.when.slice(0, 10) >= since) {
-      for (const s of e.symptoms) bump(out.sym, s, e.when);
-      for (const t of e.before) bump(out.trig, t, e.when);
-    }
+  for (const [, e] of listEpisodes(docs)) {
+    const when = episodeWhen(e);
+    if (when.slice(0, 10) < since) continue;
+    for (const s of e.symptoms) bump(out.sym, s, when);
+    for (const t of e.before) bump(out.trig, t, when);
+  }
   return out;
 }
 

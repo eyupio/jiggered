@@ -64,6 +64,9 @@ _Avoid_: Rest activity, negative activity
 One continuous occurrence of symptoms, with an onset and optionally an end.
 _Avoid_: Incident, flare, attack
 
+**Capture**:
+The record made by tapping **Something changed**. It keeps the exact time it was recorded. Details, including an estimate of when symptoms started and whether they changed from usual, can be added later.
+
 **Symptom**:
 A named item recorded inside an Episode; never recorded on its own.
 _Avoid_: Condition

@@ -66,6 +66,24 @@ func TestPutGetDeleteAndRevisions(t *testing.T) {
 	}
 }
 
+func TestEpisodeCreateOnceAfterDeletion(t *testing.T) {
+	c := newTestServer(t).signedInAdmin()
+	id := "e-903"
+	body := `{"capturedAt":"2026-11-19T11:00:00.123Z","capturedLocal":"2026-11-19T11:00"}`
+	if st, _ := c.putDoc(id, body, "If-Match", "0", "If-None-Match", "*"); st != 200 {
+		t.Fatalf("create = %d, want 200", st)
+	}
+	if st := c.do("DELETE", "/api/docs/"+id, nil, "If-Match", "1"); st != 204 {
+		t.Fatalf("delete = %d, want 204", st)
+	}
+	if st, out := c.putDoc(id, body, "If-Match", "0", "If-None-Match", "*"); st != 409 || out["body"] != nil || out["rev"] != float64(1) {
+		t.Fatalf("replay = %d %v, want deleted revision", st, out)
+	}
+	if st, out := c.putDoc(id, body, "If-None-Match", "*"); st != 200 || out["rev"] != float64(2) {
+		t.Fatalf("explicit bring back = %d %v, want rev 2", st, out)
+	}
+}
+
 func TestOptimisticConcurrency(t *testing.T) {
 	e := newTestServer(t)
 	c := e.signedInAdmin()

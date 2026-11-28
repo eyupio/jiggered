@@ -40,7 +40,7 @@ func validateDoc(id string, raw json.RawMessage) error {
 		}
 		return validateToolDoc(fields)
 	}
-	if err := validateRecordFields(value); err != nil {
+	if err := validateRecordFields(value, strings.HasPrefix(id, "e-")); err != nil {
 		return err
 	}
 	if strings.HasPrefix(id, "d-") || strings.HasPrefix(id, "p-") {
@@ -76,8 +76,14 @@ func validateSettingsDoc(fields map[string]json.RawMessage, raw json.RawMessage)
 }
 
 // validateRecordFields checks the text, list and time fields that episodes and days share.
-func validateRecordFields(value map[string]any) error {
-	for _, field := range []string{"when", "endedAt", "whenZone", "endZone", "notes", "onset", "duration", "date"} {
+func validateRecordFields(value map[string]any, episode bool) error {
+	textFields := []string{"when", "endedAt", "whenZone", "endZone", "notes", "onset", "duration", "date"}
+	timeFields := []string{"when", "endedAt"}
+	if episode {
+		textFields = append(textFields, "capturedAt", "capturedLocal")
+		timeFields = append(timeFields, "capturedLocal")
+	}
+	for _, field := range textFields {
 		if v, ok := value[field]; ok {
 			if _, ok := v.(string); !ok {
 				return fmt.Errorf("%s must be text", field)
@@ -97,13 +103,26 @@ func validateRecordFields(value map[string]any) error {
 			}
 		}
 	}
-	for _, field := range []string{"when", "endedAt"} {
+	for _, field := range timeFields {
 		if v, ok := value[field].(string); ok && v != "" {
 			if _, err := time.Parse("2006-01-02T15:04", v); err != nil {
 				if _, err := time.Parse("2006-01-02T15:04:05", v); err != nil {
 					return fmt.Errorf("%s must be a valid local date and time", field)
 				}
 			}
+		}
+	}
+	if !episode {
+		return nil
+	}
+	if v, ok := value["capturedAt"].(string); ok {
+		if _, err := time.Parse(time.RFC3339Nano, v); err != nil {
+			return fmt.Errorf("capturedAt must be an exact date and time with an offset")
+		}
+	}
+	if v, ok := value["changeFromUsual"]; ok {
+		if _, ok := v.(bool); !ok {
+			return fmt.Errorf("changeFromUsual must be true or false")
 		}
 	}
 	return nil

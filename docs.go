@@ -254,6 +254,10 @@ func (s *server) storeDoc(ctx context.Context, userID int64, id string, body []b
 	} else if err != nil {
 		return 0, nil, err
 	}
+	// Episode creation uses both preconditions to identify a never-used ID.
+	if pre.none && pre.match != nil && *pre.match == 0 && floor > 0 && episodeDocID.MatchString(id) {
+		return 0, &docOut{Rev: floor, Body: json.RawMessage("null")}, nil
+	}
 	if (pre.none && exists) || (pre.match != nil && *pre.match != rev) {
 		// Someone (usually the same person on another device) saved since this client last looked.
 		c := docOut{Rev: rev, Body: json.RawMessage("null")}

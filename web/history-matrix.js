@@ -1,8 +1,8 @@
 // A bounded calendar, inspired by the activity view: one tab stop, energy and symptom colour modes, pinned day details.
 import { planComparison } from "./planner-model.js";
 import { energyWords, themeOf } from "./energy-theme.js";
-import { html, setHTML, fmtDay, fmtWhen } from "./util.js";
-import { addDays, used, capOf, isDayId, isEpisodeId } from "./model.js";
+import { html, setHTML, fmtDay, formatEpisodeTime, episodeSymptoms } from "./util.js";
+import { addDays, used, capOf, isDayId, isEpisodeId, episodeWhen } from "./model.js";
 import { validDate } from "./history-model.js";
 import { slotText } from "./calendar-model.js";
 
@@ -12,7 +12,7 @@ export function calendarWindow(data, S, end = data.to, limit = 366) {
   const days = new Map(data.days.map((d) => [d.date, d])),
     counts = new Map();
   for (const record of data.episodes) {
-    const date = record[1].when.slice(0, 10);
+    const date = episodeWhen(record[1]).slice(0, 10);
     if (!counts.has(date)) counts.set(date, []);
     counts.get(date).push(record);
   }
@@ -140,7 +140,7 @@ export function initMatrix(root, ctx, explore) {
       <dl><div><dt>Morning check-in</dt><dd><span class="dot ${c.status || ""}"></span>${c.status || (filtered ? "No matching check-in" : "No check-in for this day")}</dd></div><div><dt>Sleep</dt><dd>${!day ? (filtered ? "No matching day log" : "Nothing logged for this day") : c.poorSleep ? "Marked poor" : "Not marked poor"}</dd></div><div><dt>Episodes</dt><dd>${c.episodes} recorded</dd></div></dl>
       ${day ? html`<div class="matrix-balance"><span class="label">${words.title} remaining</span><b>${remaining === null ? "—" : remaining}</b><span class="meta">${entries.length ? `${c.net} net used of ${c.allowance} available` : `${c.allowance} available · no activities logged`}</span></div>` : filtered ? html`<p class="empty">Nothing matches your filters for this day. It may be hidden by them.</p>` : html`<p class="empty">Nothing logged for this day.</p>`}
       ${entries.length ? html`<div><h4>Activities</h4><ul class="matrix-activities">${entries.slice(0, expanded ? entries.length : 5).map((e) => html`<li><span>${e.a}${slotText(e) ? html`<time class="meta">${slotText(e)}</time>` : ""}</span><b class="${e.c < 0 ? "recovery" : ""}">${e.c > 0 ? "−" + e.c : e.c < 0 ? "+" + Math.abs(e.c) : "0"}<span class="sr-only"> ${words.plural} ${e.c < 0 ? "recovered" : "used"}</span></b></li>`)}</ul>${!expanded && entries.length > 5 ? html`<p class="hint">Showing 5 of ${entries.length} activities. Choose Show all records below for the full log.</p>` : ""}</div>` : ""}
-      ${c.episodes ? html`<div><h4>Episodes</h4><ul class="matrix-episodes">${c.episodeRecords.slice(0, expanded ? c.episodes : 3).map(([id, e]) => html`<li><button class="x" data-matrix-edit="${id}"><span>${e.symptoms.join(", ") || "No symptoms ticked"}<span class="meta">${fmtWhen(e.when, S.locale)}${e.duration === "Still going" && !e.endedAt ? " · ongoing" : ""}</span></span><span aria-hidden="true">→</span></button></li>`)}</ul>${!expanded && c.episodes > 3 ? html`<button class="x" data-matrix-episodes>View all ${c.episodes} episodes</button>` : ""}</div>` : ""}
+      ${c.episodes ? html`<div><h4>Episodes</h4><ul class="matrix-episodes">${c.episodeRecords.slice(0, expanded ? c.episodes : 3).map(([id, e]) => html`<li><button class="x" data-matrix-edit="${id}"><span>${episodeSymptoms(e)}<span class="meta">${formatEpisodeTime(e, S.locale)}${e.duration === "Still going" && !e.endedAt ? " · ongoing" : ""}</span></span><span aria-hidden="true">→</span></button></li>`)}</ul>${!expanded && c.episodes > 3 ? html`<button class="x" data-matrix-episodes>View all ${c.episodes} episodes</button>` : ""}</div>` : ""}
       ${comparison ? html`<div class="plan-history"><div class="plan-history-head"><h4>Plan and actual</h4><button type="button" class="secondary" data-open-plan="${c.date}">Review this plan</button></div><p>${comparison.completed} of ${comparison.total} planned activities logged · ${comparison.estimated} net ${words.plural} estimated for completed activities · ${comparison.actual} actually used.</p><p class="hint">Unfinished plans are excluded from reported usage.</p></div>` : ""}
       ${day || c.episodes ? html`<div class="row"><button class="primary" data-matrix-open>Edit day</button><button class="secondary" data-matrix-all>${expanded ? "Show fewer records" : "Show all records for this day"}</button><button class="secondary" data-matrix-share>Print or export this day</button></div>` : filtered ? html`<div class="row"><button class="primary" data-matrix-clear>Clear filters</button><button class="secondary" data-matrix-open>Open this day</button></div>` : html`<div class="row"><button class="primary" data-matrix-open>${c.date === ctx.today() ? "Log today" : "Log this day"}</button></div>`}`,
     );

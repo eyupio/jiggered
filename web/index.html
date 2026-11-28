@@ -172,6 +172,23 @@
 
       <section role="tabpanel" aria-labelledby="t-today" id="today-panel">
         <div
+          id="today-capture"
+          class="quick-capture"
+          aria-label="Symptom capture"
+          role="region"
+          hidden
+        >
+          <div class="row">
+            <button class="primary" type="button" id="capture-now" aria-describedby="capture-hint">
+              Something changed
+            </button>
+            <button class="secondary" type="button" id="capture-detail" hidden>Add detail</button>
+            <button class="x" type="button" id="capture-undo" hidden>Undo capture</button>
+          </div>
+          <p class="meta" id="capture-hint">Records the time now. You can add details later.</p>
+          <p class="meta" id="capture-status" role="status"></p>
+        </div>
+        <div
           class="panel onboarding"
           id="onboarding"
           role="region"
@@ -447,12 +464,16 @@
         <div class="panel" id="episode-ongoing" hidden></div>
         <div class="panel">
           <div class="label-row">
-            <h2 id="ep-title">Log an episode</h2>
+            <h2 id="ep-title" tabindex="-1">Log an episode</h2>
             <button class="help-link x" data-settings="set-sym">Edit lists</button>
           </div>
           <form id="epform" novalidate>
+            <p class="meta" id="ep-captured" hidden></p>
+            <label class="toggle" id="ep-change-row" hidden>
+              <input type="checkbox" id="ep-change" /> Change from usual
+            </label>
             <div class="field-block">
-              <label class="legend" for="ep-when">When it started</label
+              <label class="legend" id="ep-when-label" for="ep-when">When it started</label
               ><input type="datetime-local" id="ep-when" required />
             </div>
             <fieldset>
@@ -486,7 +507,8 @@
               <div class="chips" id="ep-onset"></div>
             </fieldset>
             <div class="field-block">
-              <label class="legend" for="ep-dur">How long it lasted (required)</label
+              <label class="legend" id="ep-dur-label" for="ep-dur"
+                >How long it lasted (required)</label
               ><select id="ep-dur" aria-describedby="ep-dur-hint"></select>
               <p class="hint" id="ep-dur-hint" role="status"></p>
             </div>

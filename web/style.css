@@ -3155,6 +3155,10 @@ input[type="search"] {
 .legend {
   font-weight: 700;
 }
+#episode-panel fieldset,
+#episode-panel input[type="datetime-local"] {
+  min-inline-size: 0;
+}
 .save-bar {
   display: grid;
   gap: var(--space-2-5);
@@ -3202,6 +3206,7 @@ input[type="search"] {
   #today-panel > * {
     grid-column: 2;
   }
+  #today-panel > #today-capture,
   #today-panel > #onboarding,
   #today-panel > #today-ongoing,
   #today-panel > #day-notice {
