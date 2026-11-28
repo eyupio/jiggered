@@ -264,7 +264,7 @@ export function init(ctx) {
         i.checked = values.includes(i.value);
       });
     }
-    $("ep-dur").value = ep.duration || defaultDuration($("ep-when").value);
+    $("ep-dur").value = ep.duration || (editing ? "" : defaultDuration($("ep-when").value));
     $("ep-ended").value = ep.endedAt || "";
     $("ep-notes").value = ep.notes;
     narrow("sym");

@@ -209,6 +209,18 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   await phone.locator("#ep-cancel").tap();
   await phone.locator("#eps .ep").filter({ hasText: "Approximate onset" }).waitFor();
 
+  await phone.locator(`#eps [data-id="${captureId}"].edit`).tap();
+  assert.equal(
+    await phone.locator("#ep-dur").inputValue(),
+    "",
+    "recent onset leaves duration unrecorded",
+  );
+  await phone.locator("#ep-notes").fill("Noticed a change while getting ready");
+  await phone.locator("#ep-save").tap();
+  await phone.locator("#eptoast").filter({ hasText: "Saved." }).waitFor();
+  await phone.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await phone.locator("#ep-cancel").tap();
+
   const snapshots = await exportAccount(phone);
   assert.equal(Object.keys(snapshots).filter((id) => id.startsWith("e-")).length, 2);
   assert.equal(
@@ -217,6 +229,7 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   );
   assert.equal(snapshots[captureId].when, expected.changeFromUsual.approximateOnset);
   assert.equal(snapshots[captureId].changeFromUsual, true);
+  assert.equal(snapshots[captureId].duration, "");
 
   await phone.locator("#t-today").tap();
   await phone.locator(`#today-ongoing [data-end-episode-now="${expected.ongoingEpisode}"]`).tap();
