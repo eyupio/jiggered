@@ -123,7 +123,6 @@ export function init(ctx) {
   function renderCapture(past) {
     const view = $("today-panel").dataset.view;
     $("today-capture").hidden = past || view === "energy";
-    $("today-observation").hidden = past || (view !== "symptoms" && view !== "both");
     const state = ctx.store.status();
     $("capture-now").disabled = !!(
       state.readOnly ||
@@ -192,10 +191,14 @@ export function init(ctx) {
     });
   };
 
-  let observationTicket = null;
+  let observationTicket = null,
+    observationDate = null;
   $("today-symptom-free").addEventListener("click", () => {
-    if (observationTicket || !writable() || key() !== ctx.today()) return;
-    const original = ctx.store.view(id());
+    if (observationTicket || !writable()) return;
+    const date = key(),
+      original = ctx.store.view(id());
+    if (date !== ctx.today() && original?.symptomFree !== true) return;
+    observationDate = date;
     observationTicket = ctx.store.dispatch({
       id: id(),
       type: "observeSymptoms",
@@ -208,11 +211,21 @@ export function init(ctx) {
   });
 
   function renderObservation() {
-    const button = $("today-symptom-free"),
+    const date = key(),
+      past = date !== ctx.today(),
+      view = $("today-panel").dataset.view,
+      button = $("today-symptom-free"),
+      status = $("today-observation-status"),
       marked = ctx.store.view(id())?.symptomFree === true;
+    status.hidden = observationDate !== date;
+    $("today-observation").hidden = past
+      ? !marked && status.hidden
+      : view !== "symptoms" && view !== "both";
+    if (past && !marked && document.activeElement === button) $("day-back").focus();
+    button.hidden = past && !marked;
     button.textContent = marked ? "Remove symptom-free record" : "Mark today symptom-free";
     if (observationTicket) {
-      const state = saveFeedback(ctx.store, observationTicket, $("today-observation-status"));
+      const state = saveFeedback(ctx.store, observationTicket, status);
       if (state !== "pending") observationTicket = null;
     }
     button.disabled = !writable() || !!observationTicket;

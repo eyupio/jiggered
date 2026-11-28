@@ -405,6 +405,27 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   await recapDate(from).locator("button").tap();
   assert.equal(await phone.locator("#hist-from").inputValue(), from);
 
+  await phone.locator("#history-range").selectOption("7");
+  await recapDate(expected.explicitlySymptomFree).locator("button").tap();
+  await phone.locator("[data-matrix-open]").tap();
+  await phone
+    .locator("#today-symptom-free")
+    .filter({ hasText: "Remove symptom-free record" })
+    .tap();
+  await phone.locator("#today-observation-status").filter({ hasText: "Saved." }).waitFor();
+  await phone.locator("#today-symptom-free").waitFor({ state: "hidden" });
+  assert.equal(
+    (await exportAccount(phone))[`d-${expected.explicitlySymptomFree}`].symptomFree,
+    false,
+  );
+  await phone.locator("#day-back").tap();
+  await phone.locator("#t-history").tap();
+  await phone.locator("#history-range").selectOption("7");
+  assert.match(
+    await recapDate(expected.explicitlySymptomFree).textContent(),
+    /No observations recorded/,
+  );
+
   await desktop.reload();
   await loaded(desktop);
   await chooseTodayView(desktop, "energy");
