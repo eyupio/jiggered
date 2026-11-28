@@ -85,6 +85,9 @@ _Avoid_: Cause, reason
 The reservations for one date. It stays separate from Days so unlogged days never appear in history.
 _Avoid_: Schedule, forecast (for the record itself)
 
+**Plan adjustment**:
+A choice to keep, move or swap one pending Planned entry. A person can link an adjustment to a symptom entry if they choose.
+
 **Planned entry**:
 One reservation on a Plan. It holds energy without counting as spending until it is Done.
 _Avoid_: Planned activity, plan item, plan row

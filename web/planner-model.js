@@ -1,8 +1,8 @@
-import { capOf, dayId, readableDay, used } from "./model.js";
+import { capOf, dayId, plannedEntryId, readableDay, used } from "./model.js";
 import { byTime } from "./calendar-model.js";
 
 export const planId = (date) => `p-${date}`;
-export const plannedEntryId = (date, id) => `planned:${date}:${id}`;
+export { plannedEntryId };
 // In the order of the day: timed rows by start time, then the ones with no time.
 const planRows = (plan) => (Array.isArray(plan?.entries) ? [...plan.entries].sort(byTime) : []);
 export function energyFlow(day, settings) {

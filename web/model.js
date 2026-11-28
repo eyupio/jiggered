@@ -509,11 +509,40 @@ const DAY_OPS = {
   restamp: (d, s) => ({ ...d, budget: s.budget, sleepPenalty: s.sleepPenalty }),
 };
 
+// A move keeps its target identity when the outbox resends it after a lost reply.
+export const plannedEntryId = (date, id) => `planned:${date}:${id}`;
+
+export function planMoveState(op, source, target, sourceDay, targetDay) {
+  const { entry, moved } = op.arg;
+  const current = source?.entries?.find((row) => row.id === entry.id);
+  const destination = target?.entries?.find((row) => row.id === moved.id);
+  if (!current && destination) return "saved";
+  if (!equal(current, entry) || destination || (target?.entries?.length || 0) >= 200)
+    return "conflict";
+  if (
+    sourceDay?.entries?.some((row) => row.id === plannedEntryId(op.id.slice(2), entry.id)) ||
+    targetDay?.entries?.some((row) => row.id === plannedEntryId(op.arg.to.slice(2), moved.id))
+  )
+    return "conflict";
+  return "ready";
+}
+
+export function applyPlanMove(op, body, id) {
+  const entries = body?.entries || [];
+  if (id === op.id)
+    return { ...body, entries: entries.filter((row) => row.id !== op.arg.entry.id) };
+  if (entries.some((row) => row.id === op.arg.moved.id)) return body;
+  const next = [...entries];
+  next.splice(op.arg.index ?? next.length, 0, op.arg.moved);
+  return { ...body, entries: next };
+}
+
 // applyOp returns the doc after the operation, or undefined if the doc is gone.
 export function applyOp(op, body) {
   if (op.type === "remove" || op.type === "undoEpisodeCapture") return undefined;
   if (op.type === "replace") return op.arg;
   if (op.type === "createEpisode") return body ?? op.arg;
+  if (op.type === "planMove") return applyPlanMove(op, body, op.id);
   if (op.type === "settingsPatch") {
     const { activities, ...fields } = op.arg;
     return {

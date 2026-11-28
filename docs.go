@@ -242,7 +242,14 @@ func (s *server) storeDoc(ctx context.Context, userID int64, id string, body []b
 		return 0, nil, err
 	}
 	defer tx.Rollback()
+	rev, conflict, err = storeDocTx(ctx, tx, userID, id, body, pre)
+	if err != nil || conflict != nil {
+		return rev, conflict, err
+	}
+	return rev, nil, tx.Commit()
+}
 
+func storeDocTx(ctx context.Context, tx *sql.Tx, userID int64, id string, body []byte, pre precondition) (rev int64, conflict *docOut, err error) {
 	var oldSize, floor int64
 	exists := true
 	err = tx.QueryRowContext(ctx, "SELECT rev, size FROM docs WHERE user_id = ? AND id = ?", userID, id).Scan(&rev, &oldSize)
@@ -292,7 +299,7 @@ func (s *server) storeDoc(ctx context.Context, userID int64, id string, body []b
 		userID, id, string(body), rev, len(body), time.Now().Unix()); err != nil {
 		return 0, nil, err
 	}
-	return rev, nil, tx.Commit()
+	return rev, nil, nil
 }
 
 // deletedRev is the last revision a deleted document had, or 0 if it never existed.

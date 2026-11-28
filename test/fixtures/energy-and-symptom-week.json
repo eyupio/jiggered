@@ -12,7 +12,9 @@
       "activities": [
         { "id": "breakfast", "a": "Make breakfast", "c": 1 },
         { "id": "call", "a": "Work call", "c": 2 },
-        { "id": "shop", "a": "Food shop", "c": 3 }
+        { "id": "shop", "a": "Food shop", "c": 3 },
+        { "id": "dinner", "a": "Cook dinner", "c": 4 },
+        { "id": "soup", "a": "Soup and toast", "c": 1 }
       ],
       "symptoms": ["Light sensitivity"],
       "triggers": []
@@ -35,11 +37,15 @@
     "p-2026-11-19": {
       "entries": [
         { "id": "call", "a": "Work call", "c": 2, "t": "12:00", "dur": 30 },
-        { "id": "shop", "a": "Food shop", "c": 3, "t": "16:00", "dur": 45 }
+        { "id": "shop", "a": "Food shop", "c": 3, "t": "16:00", "dur": 45 },
+        { "id": "dinner", "a": "Cook dinner", "c": 4, "t": "18:00", "dur": 45 }
       ]
     },
     "p-2026-11-20": {
-      "entries": [{ "id": "post", "a": "Walk to post box", "c": 1, "t": "10:00", "dur": 15 }]
+      "entries": [
+        { "id": "post", "a": "Walk to post box", "c": 1, "t": "10:00", "dur": 15 },
+        { "id": "shop-repeat", "a": "Food shop", "c": 3, "t": "16:00", "dur": 45 }
+      ]
     }
   },
   "expected": {
@@ -51,6 +57,7 @@
       "approximateOnset": "2026-11-19T10:30"
     },
     "shopMove": { "entry": "shop", "from": "2026-11-19", "to": "2026-11-20" },
-    "keepCall": { "entry": "call", "date": "2026-11-19" }
+    "keepCall": { "entry": "call", "date": "2026-11-19" },
+    "dinnerSwap": { "entry": "dinner", "name": "Soup and toast", "cost": 1 }
   }
 }

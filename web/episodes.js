@@ -438,6 +438,7 @@ export function init(ctx) {
       i.dispatchEvent(new Event("change", { bubbles: true }));
     }
   });
+  $("ep-plan").addEventListener("click", () => ctx.adjustPlan(editing));
   $("ep-cancel").addEventListener("click", () => {
     remember();
     restore(null);
@@ -550,6 +551,7 @@ export function init(ctx) {
         : "Log an episode";
     $("ep-title").hidden = !editing;
     $("ep-save").textContent = editing ? "Save changes" : "Save episode";
+    $("ep-plan").hidden = !editing || !ctx.store.view(editing);
     $("ep-cancel").hidden = !editing;
     $("ep-cancel").textContent = origin ? `Back to ${TAB_NAMES[origin]}` : "Back to new episode";
     $("ep-discard").hidden = !dirty;

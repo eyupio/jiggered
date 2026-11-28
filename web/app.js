@@ -380,6 +380,9 @@ function fatal(text, { retry = false } = {}) {
     openPlan(date) {
       views.plan.openDay(date);
     },
+    adjustPlan(id) {
+      if (store.view(id)) views.plan.openDay(ctx.today(), id);
+    },
     editEpisode(id) {
       views.episode.edit(id);
     },

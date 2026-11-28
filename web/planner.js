@@ -1,5 +1,5 @@
 import { $, html, setHTML, uid, fmtDay, signed, minus, confirmDialog, sheetMode } from "./util.js";
-import { addDays, dayId, hhmm } from "./model.js";
+import { addDays, dayId, hhmm, planMoveState, applyPlanMove } from "./model.js";
 import {
   DAY,
   NEW_DUR,
@@ -201,9 +201,17 @@ function rowsMarkup(ctx, f, date, todayOnly = false) {
     return html`<li class="plan-activity ${done ? "is-done" : ""} ${e.c < 0 ? "is-recovery" : ""}">
       <div class="plan-activity-info"><b>${e.a}</b><span class="meta">${done ? `Logged · planned ${signed(e.c)}` : e.c < 0 ? "Recovery planned" : "Planned"}${slotText(e) ? ` · ${slotText(e)}` : ""}</span></div>
       <strong class="plan-cost">${signed(actual?.c ?? e.c)}<span class="sr-only"> ${amount(ctx, Math.abs(e.c)).split(" ").slice(1).join(" ")}</span></strong>
-      <div class="plan-actions">${done ? html`<span class="plan-done">✓ Done</span>` : html`${date <= ctx.today() ? html`<button type="button" class="primary small" data-plan-action="complete" data-date="${date}" data-id="${e.id}" aria-label="Log ${e.a} as done">Done</button>` : ""}${todayOnly ? "" : html`<button type="button" class="secondary small" data-plan-action="edit" data-id="${e.id}" aria-label="Edit planned ${e.a}">Edit</button><button type="button" class="secondary small" data-plan-action="remove" data-id="${e.id}" aria-label="Remove planned ${e.a}">Remove</button>`}`}</div></li>`;
+      <div class="plan-actions">${done ? html`<span class="plan-done">✓ Done</span>` : html`${date <= ctx.today() ? html`<button type="button" class="primary small" data-plan-action="complete" data-date="${date}" data-id="${e.id}" aria-label="Log ${e.a} as done">Done</button>` : ""}${todayOnly ? "" : html`<button type="button" class="secondary small" data-plan-action="edit" data-id="${e.id}" aria-label="Edit planned ${e.a}">Edit</button><button type="button" class="secondary small" data-plan-action="adjust" data-id="${e.id}" aria-label="Adjust ${e.a}">Adjust</button><button type="button" class="secondary small" data-plan-action="remove" data-id="${e.id}" aria-label="Remove planned ${e.a}">Remove</button>`}`}</div></li>`;
   })}</ul>`;
 }
+
+const transfer = (ctx, from, to, entry, moved, index) =>
+  ctx.store.dispatch({
+    id: planId(from),
+    type: "planMove",
+    arg: { to: planId(to), entry, moved, index },
+    original: ctx.store.view(planId(from)),
+  });
 
 // Done on Today logs the planned activity right there, as tapping an activity tile does, instead of sending the
 // person to Plan and a form. Undo takes it back; tapping it among the day's logged activities corrects it.
@@ -325,7 +333,9 @@ export function init(ctx) {
   let date = validDate(saved.date) ? saved.date : ctx.today(),
     span = [1, 3, 7].includes(saved.span) ? saved.span : 7,
     editing = null,
-    completing = false;
+    completing = false,
+    episode = null,
+    adjustment = null;
   const model = () => forecast(ctx.store.all(), date, ctx.settings());
   const lengthPoints = followLength(
     ctx,
@@ -593,6 +603,7 @@ export function init(ctx) {
     if (!button || !writable(ctx)) return;
     const entry = model().pending.find((row) => row.id === button.dataset.id);
     if (!entry) return;
+    if (button.dataset.planAction === "adjust") return openAdjustment(entry, button);
     if (button.dataset.planAction === "remove") {
       dispatch(ctx, date, "removeEntry", entry);
       ctx.toast("Removed from plan.", {
@@ -601,7 +612,175 @@ export function init(ctx) {
       });
     } else openForm(entry, button.dataset.planAction === "complete");
   });
-  function openDay(day) {
+  const adjust = $("plan-adjust");
+  const alternatives = (entry) => ctx.settings().activities.filter((a) => a.c < entry.c);
+  function openAdjustment(entry, opener, gesture = null) {
+    const from = gesture?.from ?? date;
+    adjustment = { entry, from, opener, gesture };
+    $("plan-adjust-form").reset();
+    $("plan-adjust-date").min = ctx.today();
+    $("plan-adjust-date").value = gesture?.to ?? addDays(from, 1);
+    if (gesture) $("plan-adjust-action").value = "move";
+    $("plan-adjust-title").textContent = `Adjust ${entry.a}`;
+    const options = alternatives(entry);
+    $("plan-adjust-action").querySelector('[value="swap"]').disabled = !options.length;
+    setHTML(
+      $("plan-adjust-swap"),
+      html`${options.map((a) => html`<option value="${a.a}">${a.a} · ${amount(ctx, a.c)}</option>`)}`,
+    );
+    renderAdjustment();
+    adjust.showModal();
+  }
+  function adjustmentChoice() {
+    const action = $("plan-adjust-action").value;
+    const to = action === "move" ? $("plan-adjust-date").value : adjustment.from;
+    const swap =
+      action === "swap"
+        ? alternatives(adjustment.entry).find((a) => a.a === $("plan-adjust-swap").value)
+        : null;
+    return { action, to, swap };
+  }
+  function renderAdjustment() {
+    if (!adjustment) return;
+    const { action, to, swap } = adjustmentChoice();
+    const { from, entry } = adjustment;
+    $("plan-adjust-date-row").hidden = action !== "move";
+    $("plan-adjust-swap-row").hidden = action !== "swap";
+    $("plan-adjust-link-row").hidden = !episode || !ctx.store.view(episode);
+    const preview = $("plan-adjust-summary");
+    let problem = "",
+      commitments = html``;
+    if (action === "move") {
+      if (!validDate(to) || to < ctx.today() || to === from)
+        problem = "Choose another day from today onwards.";
+      else {
+        const docs = ctx.store.all(),
+          key = planId(to),
+          current = forecast(docs, to, ctx.settings());
+        if (current.rows.length >= 200) problem = "That day already has 200 planned activities.";
+        else {
+          const moved = { ...entry, ...adjustment.gesture?.slot, id: "move-preview" };
+          const op = { id: planId(from), arg: { to: key, entry, moved } };
+          const next = forecast(
+            { ...docs, [key]: applyPlanMove(op, docs[key], key) },
+            to,
+            ctx.settings(),
+          );
+          setStable(
+            preview,
+            html`<p>On ${fmtDay(to, ctx.settings().locale)}</p>
+            <p>Moving ${entry.a}${slotText(moved) ? ` · ${slotText(moved)}` : ""}.</p>
+            <p>Projected after the move: <b>${amount(ctx, next.projected)}</b></p>`,
+          );
+          commitments = current.pending.length
+            ? html`<ul aria-label="Destination commitments">${current.pending.map((row) => html`<li>${row.a} · ${amount(ctx, row.c)}${slotText(row) ? ` · ${slotText(row)}` : ""}</li>`)}</ul>`
+            : html`<p>No remaining commitments.</p>`;
+        }
+      }
+    } else if (swap)
+      setStable(
+        preview,
+        html`<p>${swap.a} costs ${amount(ctx, swap.c)}. ${entry.a} costs ${amount(ctx, entry.c)}.</p>`,
+      );
+    else setStable(preview, html``);
+    if (problem) setStable(preview, html`<p>${problem}</p>`);
+    setStable($("plan-adjust-commitments"), commitments);
+    $("plan-adjust-save").textContent = {
+      keep: "Keep activity",
+      move: "Move activity",
+      swap: "Swap activity",
+    }[action];
+    $("plan-adjust-save").disabled = Boolean(
+      problem || (action === "swap" && !swap) || !writable(ctx),
+    );
+  }
+  $("plan-adjust-form").addEventListener("change", renderAdjustment);
+  $("plan-adjust-cancel").addEventListener("click", () => adjust.close());
+  $("plan-back-to-episode").addEventListener("click", () => {
+    if (episode && ctx.store.view(episode)) ctx.editEpisode(episode);
+  });
+  adjust.addEventListener("close", () => {
+    if (adjust.open || !adjustment) return;
+    const { opener, focusKey } = adjustment;
+    const moved = focusKey && root.querySelector(`[data-key="${CSS.escape(focusKey)}"]`);
+    adjustment = null;
+    (moved || (opener?.isConnected ? opener : $("plan-add"))).focus({ preventScroll: true });
+  });
+  $("plan-adjust-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!adjustment || !writable(ctx) || $("plan-adjust-save").disabled) return;
+    const { entry, from } = adjustment;
+    const { action, to, swap } = adjustmentChoice();
+    const link =
+      !$("plan-adjust-link-row").hidden && $("plan-adjust-link").checked ? episode : null;
+    const docs = ctx.store.all();
+    const current = forecast(docs, from, ctx.settings()).pending.find((row) => row.id === entry.id);
+    if (!current || current.a !== entry.a || current.c !== entry.c) {
+      setStable(
+        $("plan-adjust-summary"),
+        html`<p>This commitment changed. Close this form and review the day.</p>`,
+      );
+      return;
+    }
+    const next = {
+      ...current,
+      ...(swap ? { a: swap.a, c: swap.c } : {}),
+      ...(action === "move" ? adjustment.gesture?.slot : {}),
+    };
+    if (action !== "keep" || link)
+      next.adjustments = [
+        ...(Array.isArray(current.adjustments) ? current.adjustments : []),
+        {
+          ...(link ? { episode: link } : {}),
+          action,
+          from,
+          to,
+          activity: current.a,
+          ...(swap ? { alternative: swap.a } : {}),
+        },
+      ];
+    if (action === "move") {
+      if (forecast(docs, to, ctx.settings()).rows.some((row) => row.id === next.id))
+        next.id = uid();
+      const op = { id: planId(from), arg: { to: planId(to), entry, moved: next } };
+      if (
+        planMoveState(op, docs[op.id], docs[op.arg.to], docs[dayId(from)], docs[dayId(to)]) !==
+        "ready"
+      ) {
+        setStable(
+          $("plan-adjust-summary"),
+          html`<p>This commitment changed. Close this form and review both days.</p>`,
+        );
+        return;
+      }
+      const origin = adjustment.gesture?.origin ?? { date: from, row: entry };
+      const index = docs[planId(origin.date)]?.entries?.findIndex(
+        (row) => row.id === origin.row.id,
+      );
+      if (adjustment.gesture) adjustment.focusKey = `${to}|${next.id}`;
+      transfer(ctx, from, to, entry, next);
+      burst = { id: next.id, origin, at: Date.now() };
+      ctx.toast(`Moving ${entry.a} to ${fmtDay(to, ctx.settings().locale)}.`, {
+        label: "Undo",
+        fn: () => {
+          burst = null;
+          transfer(ctx, to, origin.date, next, origin.row, index >= 0 ? index : undefined);
+        },
+      });
+    } else if (swap || link) {
+      const changes = swap ? { a: next.a, c: next.c } : {};
+      changes.adjustments = next.adjustments;
+      patchBlock(
+        from,
+        current,
+        changes,
+        swap ? `Swapping ${current.a} for ${next.a}.` : `Keeping ${current.a}.`,
+      );
+    } else ctx.toast(`Keeping ${current.a}.`);
+    adjust.close();
+  });
+  function openDay(day, captureId = null) {
+    episode = captureId;
     date = day;
     closeForm();
     ctx.go("plan");
@@ -700,35 +879,22 @@ export function init(ctx) {
       // A run of arrow-key presses is scaled from where it began, so the rounding of each step does not add up.
       fresh = again ? scaleCost(burst.origin.row.c, spanOf(burst.origin.row)?.dur, c.dur) : c.cost,
       cost = fresh !== undefined && fresh !== row.c ? fresh : undefined;
-    let moved = { ...row, t, dur: c.dur, ...(cost === undefined ? {} : { c: cost }) };
-    if (c.fromDate === c.toDate)
-      dispatch(
-        ctx,
-        c.toDate,
-        "editEntry",
-        { id: row.id, changes: { t, dur: c.dur, ...(cost === undefined ? {} : { c: cost }) } },
-        row,
-      );
-    else {
-      const target = forecast(ctx.store.all(), c.toDate, ctx.settings());
-      if (target.rows.length >= 200)
-        return ctx.toast("That day already has 200 planned activities.");
-      if (target.rows.some((r) => r.id === row.id)) moved = { ...moved, id: uid() };
-      // Add to the new day before removing from the old one: if the second step fails you see a copy, not a loss.
-      dispatch(ctx, c.toDate, "addEntry", moved);
-      dispatch(ctx, c.fromDate, "removeEntry", row);
-    }
+    const slot = { t, dur: c.dur, ...(cost === undefined ? {} : { c: cost }) };
     const origin = again ? burst.origin : { date: c.fromDate, row };
+    if (c.fromDate !== c.toDate)
+      return openAdjustment(row, document.activeElement, {
+        from: c.fromDate,
+        to: c.toDate,
+        origin,
+        slot,
+      });
+    dispatch(ctx, c.toDate, "editEntry", { id: row.id, changes: slot }, row);
+    const moved = { ...row, ...slot };
     burst = { id: moved.id, origin, at: Date.now() };
-    ctx.toast(
-      c.fromDate === c.toDate
-        ? lengthToast(ctx, row, moved, cost)
-        : `Moved ${row.a} to ${dayLabel(c.toDate)}, ${slotText(moved)}.`,
-      {
-        label: "Undo",
-        fn: () => restoreBlock(origin, c.toDate, moved),
-      },
-    );
+    ctx.toast(lengthToast(ctx, row, moved, cost), {
+      label: "Undo",
+      fn: () => restoreBlock(origin, c.toDate, moved),
+    });
   }
   function restoreBlock(origin, nowDate, moved) {
     if (!writable(ctx)) return;
@@ -749,8 +915,7 @@ export function init(ctx) {
         moved,
       );
     else {
-      dispatch(ctx, origin.date, "addEntry", origin.row);
-      dispatch(ctx, nowDate, "removeEntry", moved);
+      transfer(ctx, nowDate, origin.date, moved, origin.row);
     }
   }
   function addPreset(preset, at) {
@@ -925,6 +1090,8 @@ export function init(ctx) {
         ? html`<h3 class="label">${narrow.matches ? "Tap one, then a time" : "Drag onto the timeline"}</h3>${acts.map((e, i) => html`<button type="button" class="cal-chip cal-preset${e.c < 0 ? " is-recovery" : ""}" data-preset="${i}"${narrow.matches ? html` aria-pressed="${placing === i ? "true" : "false"}"` : ""}>${e.a}<span>${signed(e.c)}</span></button>`)}`
         : html``,
     );
+    $("plan-back-to-episode").hidden = !episode || !ctx.store.view(episode);
+    renderAdjustment();
     root
       .querySelectorAll("[data-plan-action],[data-plan-recovery]")
       .forEach((b) => (b.disabled = !writable(ctx)));
@@ -937,6 +1104,8 @@ export function init(ctx) {
     render,
     openDay,
     hide() {
+      if (adjust.open) adjust.close();
+      episode = null;
       rememberDraft();
       closeForm();
     },
