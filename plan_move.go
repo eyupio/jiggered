@@ -48,11 +48,13 @@ func (s *server) savePlanMove(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback()
 
 	current := make(map[string]docOut, 4)
+	deltas := make(map[string]int64, 2)
 	stale := false
 	for id, rev := range wanted {
 		doc := docOut{Body: json.RawMessage("null")}
 		var body string
-		err := tx.QueryRowContext(ctx, "SELECT rev, body FROM docs WHERE user_id=? AND id=?", userID, id).Scan(&doc.Rev, &body)
+		var size int64
+		err := tx.QueryRowContext(ctx, "SELECT rev, body, size FROM docs WHERE user_id=? AND id=?", userID, id).Scan(&doc.Rev, &body, &size)
 		if err == nil {
 			doc.Body = json.RawMessage(body)
 		} else if !errors.Is(err, sql.ErrNoRows) {
@@ -60,12 +62,20 @@ func (s *server) savePlanMove(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		current[id] = doc
+		if plan, ok := move.Plans[id]; ok {
+			deltas[id] = int64(len(plan.Body)) - size
+		}
 		stale = stale || doc.Rev != rev
 	}
 	if stale {
 		tx.Rollback()
 		writeJSON(w, 409, current)
 		return
+	}
+	// Apply the smaller byte change first so quota checks never see a
+	// temporary increase above the size of the completed move.
+	if deltas[ids[0]] > deltas[ids[1]] {
+		ids[0], ids[1] = ids[1], ids[0]
 	}
 	revs := make(map[string]int64, 2)
 	for _, id := range ids {
