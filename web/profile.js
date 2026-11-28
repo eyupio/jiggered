@@ -10,6 +10,7 @@ export function normaliseProfile(value) {
   const p = value && typeof value === "object" ? value : {};
   const text = (v, n) => (typeof v === "string" ? [...v.trim()].slice(0, n).join("") : "");
   return {
+    todayView: ["energy", "symptoms", "both"].includes(p.todayView) ? p.todayView : "",
     weeklyReview: p.weeklyReview === true,
     reviewDismissedWeek: /^\d{4}-\d{2}-\d{2}$/.test(p.reviewDismissedWeek || "")
       ? p.reviewDismissedWeek
@@ -54,7 +55,15 @@ export function profileIdentity(ctx) {
 
 export function initProfile(ctx) {
   const form = $("profile-form"),
-    fields = ["displayName", "focus", "theme", "historyRange", "energyTheme", "region"];
+    fields = [
+      "displayName",
+      "focus",
+      "theme",
+      "historyRange",
+      "energyTheme",
+      "region",
+      "todayView",
+    ];
   let avatar = "",
     photoTask = 0,
     photoBusy = false;

@@ -385,6 +385,7 @@ export function operationConflicts(op, body) {
     return ["episode identity"];
   if (op.type === "undoEpisodeCapture")
     return body && !equal(body, op.arg) ? ["episode details"] : [];
+  if (op.type === "observeSymptoms" && !body && !op.original) return [];
   if (!op.before) return [];
   if (body == null) return ["deleted record"];
   if (op.type === "editEntry") {
@@ -481,6 +482,7 @@ const sameEntry = (x, y) =>
   x.id && y.id ? x.id === y.id : x.a === y.a && x.c === y.c && x.t === y.t;
 
 const DAY_OPS = {
+  observeSymptoms: (d, { symptomFree }) => ({ ...d, symptomFree }),
   setStatus: (d, v, op) => {
     const { statusPenalty: _previousPenalty, ...rest } = d,
       took =

@@ -182,12 +182,18 @@
             <button class="primary" type="button" id="capture-now" aria-describedby="capture-hint">
               Something changed
             </button>
-            <button class="secondary" type="button" id="capture-detail" hidden>Add detail</button>
             <button class="secondary" type="button" id="capture-adjust" hidden>Adjust today</button>
+            <button class="secondary" type="button" id="capture-detail" hidden>Add detail</button>
             <button class="x" type="button" id="capture-undo" hidden>Undo capture</button>
           </div>
           <p class="meta" id="capture-hint">Records the time now. You can add details later.</p>
           <p class="meta" id="capture-status" role="status"></p>
+        </div>
+        <div id="today-observation" class="row" hidden>
+          <button class="secondary" type="button" id="today-symptom-free">
+            Mark today symptom-free
+          </button>
+          <span class="meta" id="today-observation-status" role="status"></span>
         </div>
         <div
           class="panel onboarding"
@@ -791,6 +797,16 @@
           </form>
           <p id="history-count" class="meta" role="status"></p>
         </details>
+        <details class="panel history-disclosure" id="history-recap">
+          <summary>
+            <h2>Weekly recap</h2>
+            <span class="meta" id="recap-period"></span>
+          </summary>
+          <div class="history-section-body">
+            <p class="meta">Up to seven days ending on the last date in your Period.</p>
+            <ul class="recap-days" id="recap-days"></ul>
+          </div>
+        </details>
         <div class="history-overview" id="history-matrix"></div>
         <details class="panel history-disclosure" id="history-share">
           <summary>
@@ -1088,6 +1104,18 @@
             <p class="hint">
               Optional, in-app only. No reminders, streaks or emails. It appears on Today once you
               have three check-ins in the past week.
+            </p>
+            <label class="field"
+              >Today view
+              <select name="todayView" aria-describedby="today-view-hint">
+                <option value="" hidden>Current layout</option>
+                <option value="energy">Plan my energy</option>
+                <option value="symptoms">Track symptoms</option>
+                <option value="both">Both</option>
+              </select>
+            </label>
+            <p class="hint" id="today-view-hint">
+              Save profile to change what you see first on Today.
             </p>
             <fieldset class="energy-theme-picker" aria-describedby="energy-theme-hint">
               <legend>Energy language</legend>

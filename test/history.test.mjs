@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { historyRange, historyInsights, validDate } from "../web/history-model.js";
+import {
+  historyRange,
+  historyInsights,
+  validDate,
+  planAdjustments,
+  weeklyRecap,
+} from "../web/history-model.js";
 import { chartMarkup, bucketDescription } from "../web/history-charts.js";
 import { DEFAULTS, addDays, applyOp, operationConflicts } from "../web/model.js";
 import * as model from "../web/model.js";
@@ -300,6 +306,7 @@ test("a day's row in the list says what was recorded in one line", () => {
 
 test("profile preferences normalise defensively and retain Unicode names", () => {
   assert.deepEqual(normaliseProfile(), {
+    todayView: "",
     weeklyReview: false,
     reviewDismissedWeek: "",
     avatar: "",
@@ -562,4 +569,59 @@ test("calendar usage view distinguishes spending from net recovery and missing l
     describeCalendarDay(cells[0], "en-GB", "spoons"),
     /8 spoons used before recovery; -2 net spoons used/,
   );
+});
+
+test("weekly recap keeps observations and recorded adjustments on their original dates", () => {
+  const docs = {
+    "d-2026-11-17": day(null, [], { symptomFree: true }),
+    "p-2026-11-20": {
+      entries: [
+        {
+          adjustments: [
+            {
+              action: "move",
+              from: "2026-11-19",
+              to: "2026-11-20",
+              activity: "Shop",
+              episode: "e-1",
+            },
+            { action: "keep", from: "2026-11-19", activity: "Call" },
+          ],
+        },
+      ],
+    },
+    "e-1": { capturedLocal: "2026-11-19T11:00", when: "2026-11-18T22:00" },
+  };
+  const records = { days: model.listDays(docs), episodes: model.listEpisodes(docs) };
+  const week = weeklyRecap(
+    { from: "2026-11-01", to: "2026-11-19" },
+    records,
+    planAdjustments(docs),
+  );
+  assert.equal(week.length, 7);
+  assert.equal(week.find(({ date }) => date === "2026-11-16").day, null);
+  assert.equal(week.find(({ date }) => date === "2026-11-17").day.symptomFree, true);
+  assert.deepEqual(week.at(-2).episodes, []);
+  assert.equal(week.at(-1).episodes[0][0], "e-1");
+  assert.deepEqual(
+    week.at(-1).adjustments.map(({ activity, linked }) => [activity, linked]),
+    [
+      ["Shop", true],
+      ["Call", false],
+    ],
+  );
+});
+
+test("recording a symptom-free observation replays alongside a concurrent check-in", () => {
+  const op = {
+    id: "d-2026-11-17",
+    type: "observeSymptoms",
+    arg: { symptomFree: true },
+    before: {},
+  };
+  const checkin = day("amber");
+  assert.deepEqual(operationConflicts(op, undefined), []);
+  assert.deepEqual(operationConflicts(op, checkin), []);
+  assert.deepEqual(applyOp(op, checkin), { ...checkin, symptomFree: true });
+  assert.deepEqual(operationConflicts({ ...op, original: checkin }, undefined), ["deleted record"]);
 });

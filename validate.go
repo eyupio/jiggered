@@ -142,9 +142,11 @@ func validateDayDoc(id string, value map[string]any) error {
 	if v, ok := value["status"]; ok && v != nil && v != "green" && v != "amber" && v != "red" {
 		return fmt.Errorf("unknown check-in status")
 	}
-	if v, ok := value["poorSleep"]; ok {
-		if _, ok := v.(bool); !ok {
-			return fmt.Errorf("poorSleep must be true or false")
+	for _, field := range []string{"poorSleep", "symptomFree"} {
+		if v, ok := value[field]; ok {
+			if _, ok := v.(bool); !ok {
+				return fmt.Errorf("%s must be true or false", field)
+			}
 		}
 	}
 	for _, field := range []string{"budget", "sleepPenalty"} {

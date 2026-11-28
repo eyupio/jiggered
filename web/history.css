@@ -181,3 +181,25 @@
     padding: 0;
   }
 }
+
+.recap-day {
+  min-width: 0;
+  border-block-start: 1px solid var(--line);
+  padding-block: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.recap-day button {
+  min-height: 44px;
+  text-align: start;
+}
+
+.recap-day p {
+  margin: 0;
+}
+
+.recap-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

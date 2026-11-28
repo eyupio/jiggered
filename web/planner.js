@@ -316,13 +316,19 @@ export function lengthToast(ctx, row, next, cost) {
     : `${row.a} now ${slotText(next)}${cost === undefined ? "" : `, ${signed(row.c)} to ${signed(cost)} ${words}`}.`;
 }
 
-export function renderTodayPlan(ctx, date) {
+export function renderTodayPlan(ctx, date, compact) {
   const root = $("today-plan"),
-    f = forecast(ctx.store.all(), date, ctx.settings());
+    f = forecast(ctx.store.all(), date, ctx.settings()),
+    rows = f.pending.length ? rowsMarkup(ctx, { ...f, rows: f.pending }, date, true) : "",
+    outlook = f.pending.length
+      ? html`<p class="plan-outlook ${f.afterWork < 0 ? "plan-warning" : ""}">${f.afterWork < 0 ? `${amount(ctx, -f.afterWork)} beyond your allowance before planned recovery.` : `${amount(ctx, f.afterWork)} uncommitted before planned recovery.`} After planned recovery: <b>${amount(ctx, f.projected)}</b>.</p>`
+      : f.done.length
+        ? html`<p class="hint">All ${f.done.length} planned activities are logged.</p>`
+        : "";
   setStable(
     root,
-    html`<div class="plan-heading"><div><h3>${date === ctx.today() ? "Still to come today" : "Plan for this day"}</h3><p class="meta">${f.pending.length ? `${amount(ctx, f.committed)} committed · ${amount(ctx, f.recovery)} recovery planned` : "Make room for your workload and recovery."}</p></div><button type="button" class="secondary" data-open-plan="${date}">${f.rows.length ? "Review plan" : "Plan your day"}</button></div>
-    ${f.pending.length ? html`<p class="plan-outlook ${f.afterWork < 0 ? "plan-warning" : ""}">${f.afterWork < 0 ? `${amount(ctx, -f.afterWork)} beyond your allowance before planned recovery.` : `${amount(ctx, f.afterWork)} uncommitted before planned recovery.`} After planned recovery: <b>${amount(ctx, f.projected)}</b>.</p>${rowsMarkup(ctx, { ...f, rows: f.pending }, date, true)}` : f.done.length ? html`<p class="hint">All ${f.done.length} planned activities are logged. Their actual costs are included above.</p>` : ""}`,
+    html`<div class="plan-heading"><div><h3>${date === ctx.today() ? "Still to come today" : "Plan for this day"}</h3><p class="meta">${f.pending.length ? `${amount(ctx, f.committed)} committed · ${amount(ctx, f.recovery)} recovery planned` : compact ? "No remaining commitments." : "Make room for your workload and recovery."}</p></div>${!compact || !f.pending.length ? html`<button type="button" class="secondary" data-open-plan="${date}">${f.rows.length ? "Review plan" : "Plan your day"}</button>` : ""}</div>
+    ${compact ? html`${rows}${outlook}` : html`${outlook}${rows}`}`,
   );
 }
 
@@ -728,18 +734,17 @@ export function init(ctx) {
       ...(swap ? { a: swap.a, c: swap.c } : {}),
       ...(action === "move" ? adjustment.gesture?.slot : {}),
     };
-    if (action !== "keep" || link)
-      next.adjustments = [
-        ...(Array.isArray(current.adjustments) ? current.adjustments : []),
-        {
-          ...(link ? { episode: link } : {}),
-          action,
-          from,
-          to,
-          activity: current.a,
-          ...(swap ? { alternative: swap.a } : {}),
-        },
-      ];
+    next.adjustments = [
+      ...(Array.isArray(current.adjustments) ? current.adjustments : []),
+      {
+        ...(link ? { episode: link } : {}),
+        action,
+        from,
+        to,
+        activity: current.a,
+        ...(swap ? { alternative: swap.a } : {}),
+      },
+    ];
     if (action === "move") {
       if (forecast(docs, to, ctx.settings()).rows.some((row) => row.id === next.id))
         next.id = uid();
@@ -768,7 +773,7 @@ export function init(ctx) {
           transfer(ctx, to, origin.date, next, origin.row, index >= 0 ? index : undefined);
         },
       });
-    } else if (swap || link) {
+    } else {
       const changes = swap ? { a: next.a, c: next.c } : {};
       changes.adjustments = next.adjustments;
       patchBlock(
@@ -777,7 +782,7 @@ export function init(ctx) {
         changes,
         swap ? `Swapping ${current.a} for ${next.a}.` : `Keeping ${current.a}.`,
       );
-    } else ctx.toast(`Keeping ${current.a}.`);
+    }
     adjust.close();
     restoreAdjustmentFocus();
   });

@@ -14,7 +14,6 @@ import {
 import {
   listDays,
   listEpisodes,
-  isEpisodeId,
   used,
   capOf,
   daysCsv,
@@ -23,14 +22,26 @@ import {
   summary,
 } from "./model.js";
 
-import { historyRange, historyInsights, validDate, HISTORY_RANGES } from "./history-model.js";
+import {
+  historyRange,
+  historyInsights,
+  planAdjustments,
+  weeklyRecap,
+  HISTORY_RANGES,
+} from "./history-model.js";
 import { chartMarkup, connectCharts } from "./history-charts.js";
 import { normaliseProfile } from "./profile.js";
+import { setStable } from "./planner.js";
 import { initMatrix } from "./history-matrix.js";
 import { savedCount, savedText } from "./view-state.js";
 
 const PAGE = 30;
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const adjustmentLabel = (change, locale) => {
+  if (change.action === "keep") return `Kept ${change.activity}`;
+  if (change.action === "move") return `Moved ${change.activity} to ${fmtDay(change.to, locale)}`;
+  return `Swapped ${change.activity} for ${change.alternative}`;
+};
 
 function download(name, text, type) {
   const url = URL.createObjectURL(new Blob(["﻿" + text], { type })); // the BOM makes Excel read the UTF-8 properly
@@ -97,7 +108,7 @@ export function init(ctx) {
     render();
     window.scrollTo(0, prior.scroll || 0);
   });
-  const matrix = initMatrix($("history-matrix"), ctx, (date, share = false) => {
+  function browseDay(date, share = false) {
     if (!previousSelection)
       previousSelection = {
         rangeMode,
@@ -116,6 +127,11 @@ export function init(ctx) {
     $("eps").scrollIntoView({ block: "start" });
     $("hist-from").focus({ preventScroll: true });
     if (share) $("history-prepare").click();
+  }
+  const matrix = initMatrix($("history-matrix"), ctx, browseDay);
+  $("recap-days").addEventListener("click", (event) => {
+    const day = event.target.closest("[data-recap-day]");
+    if (day) browseDay(day.dataset.recapDay);
   });
   const openFilters = () => {
     $("history-filter-panel").open = true;
@@ -398,7 +414,11 @@ export function init(ctx) {
       L = S.locale,
       docs = ctx.store.all(),
       today = ctx.today();
-    const records = { days: listDays(docs), episodes: listEpisodes(docs) };
+    const records = {
+      days: listDays(docs),
+      episodes: listEpisodes(docs),
+      adjustments: planAdjustments(docs),
+    };
     const f = focus();
     $("history-lens").hidden = !f;
     $("history-lens").textContent = f
@@ -564,26 +584,13 @@ export function init(ctx) {
     $("more-days").hidden = days.length <= shown;
     $("nodays").hidden = days.length > 0;
 
+    renderRecap(data, records, L);
     const adjustments = new Map();
-    for (const [key, plan] of Object.entries(docs)) {
-      if (!key.startsWith("p-") || !Array.isArray(plan.entries)) continue;
-      for (const entry of plan.entries) {
-        if (!Array.isArray(entry.adjustments)) continue;
-        for (const change of entry.adjustments) {
-          if (!change || !isEpisodeId(change.episode) || typeof change.activity !== "string")
-            continue;
-          const label =
-            change.action === "keep"
-              ? `Kept ${change.activity}`
-              : change.action === "move" && validDate(change.to)
-                ? `Moved ${change.activity} to ${fmtDay(change.to, L)}`
-                : change.action === "swap" && typeof change.alternative === "string"
-                  ? `Swapped ${change.activity} for ${change.alternative}`
-                  : "";
-          if (label)
-            adjustments.set(change.episode, [...(adjustments.get(change.episode) || []), label]);
-        }
-      }
+    for (const change of records.adjustments) {
+      if (!change.episode) continue;
+      const labels = adjustments.get(change.episode) || [];
+      labels.push(adjustmentLabel(change, L));
+      adjustments.set(change.episode, labels);
     }
     setHTML(
       $("eps"),
@@ -606,6 +613,30 @@ export function init(ctx) {
       ? "No days match this period and filters. Try a wider period or clear search and filters."
       : "Your days appear here after a check-in or activity.";
     if (!$("summary-preview").hidden) updatePreview();
+  }
+
+  function renderRecap(data, records, locale) {
+    $("history-recap").hidden = !!data.error;
+    if (data.error) return;
+    const week = weeklyRecap(data, records, records.adjustments);
+    $("recap-period").textContent = `${fmtDay(week[0].date, locale)} – ${fmtDay(data.to, locale)}`;
+    const rows = html`${week.map(({ date, day, episodes, adjustments }) => {
+      const dateLabel = fmtLongDay(date, locale);
+      const observations = [
+        day?.status && `${day.status[0].toUpperCase()}${day.status.slice(1)} check-in`,
+        day?.poorSleep && "Poor sleep recorded",
+        day?.entries.length &&
+          `${day.entries.length} ${day.entries.length === 1 ? "activity" : "activities"} logged`,
+        day?.symptomFree === true && "Marked symptom-free",
+      ].filter(Boolean);
+      return html`<li class="recap-day"><button type="button" class="x" data-recap-day="${date}">${dateLabel}</button>
+        ${observations.length ? html`<p>${observations.join(" · ")}</p>` : ""}
+        ${episodes.map(([, episode]) => html`<p>${episodeSymptoms(episode)} · ${formatEpisodeTime(episode, locale)}</p>`)}
+        ${!observations.length && !episodes.length ? html`<p class="meta">No observations recorded</p>` : ""}
+        ${adjustments.map((change) => html`<p>${adjustmentLabel(change, locale)}${change.linked ? html` <span class="meta">· Linked to a symptom entry</span>` : ""}</p>`)}
+      </li>`;
+    })}`;
+    setStable($("recap-days"), rows);
   }
 
   function renderPatterns(data, locale) {
