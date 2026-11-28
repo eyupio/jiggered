@@ -507,6 +507,43 @@
               ></div>
               <div class="chips" id="ep-sym"></div>
               <button type="button" class="secondary small" id="ep-sym-more" hidden></button>
+              <details class="hint" id="ep-sym-shortcuts">
+                <summary>Symptom shortcuts</summary>
+                <p>Choose what you noticed. You can use either group or both.</p>
+                <fieldset>
+                  <legend>Migraine</legend>
+                  <div class="row">
+                    <button type="button" class="secondary" data-add-symptom="Light sensitivity">
+                      Add light sensitivity
+                    </button>
+                    <button type="button" class="secondary" data-add-symptom="Sound sensitivity">
+                      Add sound sensitivity
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary"
+                      data-add-symptom="Trouble finding words"
+                    >
+                      Add trouble finding words
+                    </button>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>Functional neurological disorder (FND)</legend>
+                  <div class="row">
+                    <button type="button" class="secondary" data-add-symptom="Walking changed">
+                      Add walking change
+                    </button>
+                    <button type="button" class="secondary" data-add-symptom="Movement changed">
+                      Add movement change
+                    </button>
+                    <button type="button" class="secondary" data-add-symptom="Speech changed">
+                      Add speech change
+                    </button>
+                  </div>
+                </fieldset>
+                <p class="meta" id="ep-shortcut-status" role="status"></p>
+              </details>
             </fieldset>
             <fieldset>
               <legend>

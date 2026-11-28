@@ -280,6 +280,12 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   await editCapture.tap();
   assert.equal(await phone.locator("#ep-when").inputValue(), "", "unknown onset remains blank");
   await phone.locator("#ep-change").check();
+  await phone.locator("#ep-sym-shortcuts summary").tap();
+  await phone.getByRole("button", { name: "Add light sensitivity", exact: true }).tap();
+  await phone.getByRole("button", { name: "Add walking change", exact: true }).tap();
+  await phone.getByRole("button", { name: "Add walking change", exact: true }).tap();
+  assert.match(await phone.locator("#ep-shortcut-status").textContent(), /already selected/);
+  await harness.screenshot(phone, "stage5-combined-shortcuts-phone.png");
   await phone.locator("#ep-save").tap();
   await phone.locator("#eptoast").filter({ hasText: "queued on this device" }).waitFor();
   await handset.setOffline(false);
@@ -288,6 +294,7 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   const withoutOnset = (await exportAccount(phone))[captureId];
   assert.equal(withoutOnset.when, "");
   assert.equal(withoutOnset.changeFromUsual, true);
+  assert.deepEqual(withoutOnset.symptoms.toSorted(), ["Light sensitivity", "Walking changed"]);
   await phone.locator("#ep-when").fill(expected.changeFromUsual.approximateOnset);
   await phone.locator("#ep-save").tap();
   await phone.locator("#eptoast").filter({ hasText: "Saved." }).waitFor();

@@ -253,6 +253,7 @@ export function init(ctx) {
     $("ep-dur").value = current;
   }
   function fill(value) {
+    $("ep-shortcut-status").textContent = "";
     const ep = readableEpisode(value);
     chipsKey = "";
     build(ep);
@@ -408,6 +409,31 @@ export function init(ctx) {
     remember();
     render();
   });
+  $("ep-sym-shortcuts").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-add-symptom]");
+    if (!button) return;
+    const symptom = button.dataset.addSymptom,
+      keep = picked("sym");
+    if (keep.includes(symptom)) {
+      $("ep-shortcut-status").textContent = `${symptom} is already selected.`;
+      return;
+    }
+    const settings = ctx.settings(),
+      existing = [...$("ep-sym").querySelectorAll("input")].map((input) => input.value);
+    // Save the wording as a symptom on this Episode through the existing draft and sync flow.
+    chips(
+      "ep-sym",
+      settings.symptoms,
+      "sym",
+      "checkbox",
+      existing,
+      [...keep, symptom],
+      favourites(settings.symptoms, usage(ctx.store.all(), ctx.today()).sym),
+      settings.symptomGroups,
+    );
+    $("ep-shortcut-status").textContent = `${symptom} added.`;
+    form.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   $("episode-draft-list").addEventListener("click", (e) => {
     const b = e.target.closest("[data-draft]");
     if (!b) return;
@@ -557,7 +583,7 @@ export function init(ctx) {
     $("ep-discard").hidden = !dirty;
     finishSave();
     const waiting = ticket && ctx.store.outcome(ticket.n) === "pending";
-    form.querySelectorAll("input,select,textarea").forEach((el) => {
+    form.querySelectorAll("input,select,textarea,[data-add-symptom]").forEach((el) => {
       el.disabled = !!waiting;
     });
     const unfinished = (drafts?.list() || []).filter(
