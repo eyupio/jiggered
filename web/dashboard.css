@@ -722,6 +722,9 @@
 #ep-sym-shortcuts fieldset {
   grid-template-columns: minmax(0, 1fr);
 }
+#ep-sym-shortcuts fieldset + fieldset {
+  margin-block-start: var(--space-3);
+}
 #ep-sym-shortcuts button {
   min-inline-size: 0;
   overflow-wrap: anywhere;
