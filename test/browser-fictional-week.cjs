@@ -147,8 +147,117 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   );
   assert.deepEqual(exported[`d-${from}`], baseline[`d-${from}`], "actual usage is unchanged");
   assert.deepEqual(exported[expected.ongoingEpisode], baseline[expected.ongoingEpisode]);
+  // Keyboard capture and Undo use the real server. The check-in is untouched.
+  await pages[0].open("today");
+  await desktop.route("**/api/docs/e-*", (route) =>
+    route.fulfill({ status: 422, json: { error: "Fictional capture refusal" } }),
+  );
+  await desktop.locator("#capture-now").press("Enter");
+  await desktop.locator("#capture-status").filter({ hasText: "Capture refused" }).waitFor();
+  await desktop.unroute("**/api/docs/e-*");
+  await desktop.locator("#recovery").getByRole("button", { name: "Retry" }).click();
+  await desktop.locator("#capture-status").filter({ hasText: "Capture saved" }).waitFor();
+  await desktop.locator("#capture-undo").press("Enter");
+  await desktop.locator("#capture-status").filter({ hasText: "Capture undone" }).waitFor();
+  assert.deepEqual(await exportAccount(desktop), exported);
+  assert.equal(await desktop.evaluate(() => document.activeElement.id), "capture-now");
+
+  const handset = pages[1].page.context();
+  let phone = pages[1].page;
+  await pages[1].open("today");
+  await phone.evaluate(() => navigator.serviceWorker.ready);
+  await phone.reload();
+  await loaded(phone);
+  await handset.clock.setFixedTime(new Date(expected.changeFromUsual.capturedAt));
+  const captureButton = phone.locator("#capture-now");
+  const target = await captureButton.boundingBox();
+  assert.ok(target && target.height >= 44 && target.y + target.height <= 844);
+  await harness.screenshot(phone, "capture-today-dark.png");
+  await phone.setViewportSize({ width: 320, height: 844 });
+  await phone.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const enlarged = await captureButton.boundingBox();
+  assert.ok(enlarged && enlarged.x >= 0 && enlarged.x + enlarged.width <= 320);
+  await phone.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await handset.setOffline(true);
+  await captureButton.tap();
+  await phone.locator("#capture-status").filter({ hasText: "queued on this device" }).waitFor();
+  await phone.close();
+  phone = await handset.newPage();
+  phone.on("pageerror", (error) => errors.push(error.message));
+  await phone.goto("/");
+  await loaded(phone);
+  await phone.locator("#t-history").tap();
+  const section = phone.locator("#history-records");
+  if ((await section.getAttribute("open")) == null) await section.locator("summary").tap();
+  const row = phone.locator("#eps .ep").filter({ hasText: "Something changed" });
+  await row.waitFor();
+  assert.equal(await row.count(), 1);
+  const editCapture = row.getByRole("button", { name: "Edit" });
+  const captureId = await editCapture.getAttribute("data-id");
+  await editCapture.tap();
+  assert.equal(await phone.locator("#ep-when").inputValue(), "", "unknown onset remains blank");
+  await phone.setViewportSize({ width: 320, height: 844 });
+  await phone.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  for (const id of ["ep-title", "ep-when", "ep-change-row", "ep-save", "ep-cancel"]) {
+    const box = await phone.locator(`#${id}`).boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= 320, `${id} fits with enlarged text`);
+  }
+  await phone.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await phone.locator("#ep-change").check();
+  await phone.locator("#ep-save").tap();
+  await phone.locator("#eptoast").filter({ hasText: "queued on this device" }).waitFor();
+  await handset.setOffline(false);
+  await phone.evaluate(() => window.dispatchEvent(new Event("online")));
+  await phone.locator("#eptoast").filter({ hasText: "Saved." }).waitFor();
+  const withoutOnset = (await exportAccount(phone))[captureId];
+  assert.equal(withoutOnset.when, "");
+  assert.equal(withoutOnset.changeFromUsual, true);
+  await phone.locator("#ep-when").fill(expected.changeFromUsual.approximateOnset);
+  await phone.locator("#ep-save").tap();
+  await phone.locator("#eptoast").filter({ hasText: "Saved." }).waitFor();
+  await harness.screenshot(phone, "capture-detail-dark.png");
+  await phone.locator("#ep-cancel").tap();
+  await phone.locator("#eps .ep").filter({ hasText: "Approximate onset" }).waitFor();
+
+  const snapshots = await exportAccount(phone);
+  assert.equal(Object.keys(snapshots).filter((id) => id.startsWith("e-")).length, 2);
+  assert.equal(
+    snapshots[captureId].capturedAt,
+    new Date(expected.changeFromUsual.capturedAt).toISOString(),
+  );
+  assert.equal(snapshots[captureId].when, expected.changeFromUsual.approximateOnset);
+  assert.equal(snapshots[captureId].changeFromUsual, true);
+
+  await phone.locator("#t-today").tap();
+  await phone.locator(`#today-ongoing [data-end-episode-now="${expected.ongoingEpisode}"]`).tap();
+  await saved(phone);
+  const finished = await exportAccount(phone);
+  assert.ok(finished[expected.ongoingEpisode].endedAt, "legacy Episode still ends");
+  for (const id of [captureId, expected.ongoingEpisode]) {
+    const response = await phone.request.delete(`/api/docs/${id}`, {
+      headers: { "X-Requested-With": "jiggered" },
+    });
+    assert.equal(response.status(), 204);
+  }
+  const records = {
+    [captureId]: finished[captureId],
+    [expected.ongoingEpisode]: finished[expected.ongoingEpisode],
+  };
+  const preview = await phone.request.post("/api/restore/preview?mode=add", {
+    headers: { "X-Requested-With": "jiggered" },
+    data: records,
+  });
+  assert.ok(preview.ok());
+  const restored = await phone.request.post("/api/restore?mode=add", {
+    headers: { "X-Requested-With": "jiggered", "If-Match": (await preview.json()).token },
+    data: records,
+  });
+  assert.ok(restored.ok());
+  assert.deepEqual(await exportAccount(phone), finished);
   assert.deepEqual(errors, []);
   console.log(
-    "Fictional week: fresh and planner walkthroughs, Restore preview, JSON Export, keyboard move",
+    "Fictional week: fresh and planner walkthroughs, offline capture and details, Undo, legacy finish, JSON Export and Restore, keyboard move",
   );
 });

@@ -1,7 +1,16 @@
 // History: a calendar and one selected day, with records, patterns and sharing available when wanted.
 
 import { energyAmount, energyWords, themeOf } from "./energy-theme.js";
-import { $, html, setHTML, fmtDay, fmtWhen, fmtLongDay } from "./util.js";
+import {
+  $,
+  html,
+  setHTML,
+  fmtDay,
+  fmtWhen,
+  fmtLongDay,
+  formatEpisodeTime,
+  episodeSymptoms,
+} from "./util.js";
 import {
   listDays,
   listEpisodes,
@@ -349,8 +358,8 @@ export function init(ctx) {
           ? html`
         <p>${oftenLine(sm.topSymptoms, "Most often noticed:", "Each noticed once:")}</p>
         <p>${oftenLine(sm.topTriggers, "Most often in the day or two before:", "Each recorded once in the day or two before:")}</p>
-        <table><thead><tr><th>Started</th><th>What was noticed</th><th>How it came on</th><th>Approximate duration</th><th>Ended (local)</th><th>Before</th><th>Notes</th></tr></thead><tbody>
-        ${sm.episodes.map((e) => html`<tr><td data-label="Started">${fmtWhen(e.when, L)}</td><td data-label="What was noticed">${(e.symptoms || []).join(", ")}</td><td data-label="How it came on">${e.onset || ""}</td><td data-label="Approximate duration">${e.duration || ""}</td><td data-label="Ended (local)">${e.endedAt ? fmtWhen(e.endedAt, L) : "Not recorded"}</td><td data-label="Before">${(e.before || []).join(", ")}</td><td data-label="Notes">${$("sum-notes").checked ? e.notes || "" : "Omitted"}</td></tr>`)}
+        <table><thead><tr><th>Time</th><th>What was noticed</th><th>How it came on</th><th>Approximate duration</th><th>Ended (local)</th><th>Before</th><th>Notes</th></tr></thead><tbody>
+        ${sm.episodes.map((e) => html`<tr><td data-label="Time">${formatEpisodeTime(e, L)}</td><td data-label="What was noticed">${episodeSymptoms(e)}${e.changeFromUsual && e.symptoms.length ? " · Change from usual" : ""}</td><td data-label="How it came on">${e.onset || ""}</td><td data-label="Approximate duration">${e.duration || ""}</td><td data-label="Ended (local)">${e.endedAt ? fmtWhen(e.endedAt, L) : "Not recorded"}</td><td data-label="Before">${(e.before || []).join(", ")}</td><td data-label="Notes">${$("sum-notes").checked ? e.notes || "" : "Omitted"}</td></tr>`)}
         </tbody></table>`
           : html`<p>None logged in this period.</p>`
       }
@@ -557,9 +566,9 @@ export function init(ctx) {
     setHTML(
       $("eps"),
       html`${eps.slice(0, episodesShown).map(
-        ([id, x]) => html`<div class="ep"><b>${fmtWhen(x.when, L)}</b>
-      <span>${(x.symptoms || []).join(", ") || "No symptoms ticked"}</span>
-      <span class="meta">${[x.onset, x.duration].filter(Boolean).join(" · ")}</span>
+        ([id, x]) => html`<div class="ep"><b>${formatEpisodeTime(x, L)}</b>
+      <span>${episodeSymptoms(x)}</span>
+      <span class="meta">${[x.changeFromUsual && x.symptoms.length ? "Change from usual" : "", x.onset, x.duration].filter(Boolean).join(" · ")}</span>
       ${(x.before || []).length ? html`<span class="meta">Before: ${x.before.join(", ")}</span>` : ""}
       ${x.notes ? html`<span class="meta">${x.notes}</span>` : ""}
       <span class="actions"><button class="x edit" data-id="${id}">Edit</button> <button class="x del" data-id="${id}">Delete</button></span></div>`,

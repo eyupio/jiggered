@@ -295,12 +295,38 @@ test("CSV exports", () => {
   const eps = m.episodesCsv(docs).split("\r\n");
   assert.equal(
     eps[0],
-    "started,symptoms,how_it_came_on,how_long,in_the_day_or_two_before,notes,ended_local,start_time_zone,start_utc_offset_minutes,end_time_zone,end_utc_offset_minutes",
+    "started,symptoms,how_it_came_on,how_long,in_the_day_or_two_before,notes,ended_local,start_time_zone,start_utc_offset_minutes,end_time_zone,end_utc_offset_minutes,captured_at_utc,onset_is_approximate,change_from_usual",
   );
   assert.equal(
     eps[1],
-    `2026-10-01T09:00,Headache; Weakness,Sudden,Still going,Poor sleep,"'=HYPERLINK(""x""), café",,,,,`,
+    `2026-10-01T09:00,Headache; Weakness,Sudden,Still going,Poor sleep,"'=HYPERLINK(""x""), café",,,,,,,,`,
   );
+});
+
+test("quick capture stays on its local capture date when approximate onset is added", () => {
+  const id = "e-903";
+  const capturedAt = "2026-11-19T23:30:00.123Z";
+  const capture = { capturedAt, capturedLocal: "2026-11-20T00:30" };
+  const filter = { from: "2026-11-20", to: "2026-11-20" };
+  assert.deepEqual(
+    m.selectHistory({ [id]: capture }, filter).episodes.map(([key]) => key),
+    [id],
+  );
+  assert.equal(
+    m
+      .episodesCsv({ [id]: capture })
+      .split("\r\n")[1]
+      .split(",")[0],
+    "",
+  );
+  const withDetails = { [id]: { ...capture, when: "2026-11-19T22:00", changeFromUsual: true } };
+  assert.deepEqual(
+    m.selectHistory(withDetails, filter).episodes.map(([key]) => key),
+    [id],
+  );
+  const csv = m.episodesCsv(withDetails).split("\r\n")[1].split(",");
+  assert.equal(csv[0], withDetails[id].when);
+  assert.deepEqual(csv.slice(-3), [capturedAt, "yes", "yes"]);
 });
 
 test("clinician summary", () => {

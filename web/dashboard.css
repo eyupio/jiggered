@@ -280,6 +280,19 @@
   background: var(--accent-soft);
   border-radius: var(--radius-xs);
 }
+.quick-capture .row {
+  flex-wrap: wrap;
+}
+.quick-capture button {
+  min-height: 44px;
+}
+.quick-capture p {
+  margin: 0;
+}
+.quick-capture p:not(:empty) {
+  margin-block-start: var(--space-2);
+}
+
 .app-shell .onboarding {
   background: var(--accent-soft);
   box-shadow: none;

@@ -59,6 +59,22 @@ export function fmtWhen(when, locale) {
 }
 
 // "just now", "5 minutes ago", "3 days ago"
+export function formatEpisodeTime(episode, locale) {
+  if (!episode.capturedLocal) return fmtWhen(episode.when, locale);
+  const captured = `Captured ${fmtWhen(episode.capturedLocal, locale)}`;
+  return episode.when
+    ? `${captured} · Approximate onset ${fmtWhen(episode.when, locale)}`
+    : captured;
+}
+
+export const episodeSymptoms = (episode) =>
+  episode.symptoms.join(", ") ||
+  (episode.changeFromUsual
+    ? "Change from usual"
+    : episode.capturedLocal
+      ? "Something changed"
+      : "No symptoms ticked");
+
 export function ago(unixSeconds, nowMs = Date.now()) {
   const s = Math.max(0, Math.round(nowMs / 1000 - unixSeconds));
   if (s < 60) return "just now";

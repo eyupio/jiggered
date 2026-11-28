@@ -273,6 +273,7 @@ export function createStore({
           ? {
               before: undefined,
               ...(f.deleted || op.type === "createEpisode" ? { type: "replace", arg: f.body } : {}),
+              ...(op.type === "undoEpisodeCapture" ? { type: "remove" } : {}),
             }
           : {}),
         retryOf: op.retryOf ?? op.n,
@@ -303,11 +304,11 @@ export function createStore({
     }
   };
 
-  async function send(id, body, rev) {
+  async function send(id, body, rev, { creating, undoing }) {
     const url = "/api/docs/" + encodeURIComponent(id);
     if (body === undefined) {
       // Name the revision being deleted, so a copy saved elsewhere since is returned (409) rather than erased.
-      const headers = { ...HEADERS(), ...(rev > 0 ? { "If-Match": `"${rev}"` } : {}) };
+      const headers = { ...HEADERS(), ...(rev > 0 || undoing ? { "If-Match": `"${rev}"` } : {}) };
       const r = await doFetch(url, {
         method: "DELETE",
         headers,
@@ -324,6 +325,7 @@ export function createStore({
       ...HEADERS(),
       "Content-Type": "application/json",
       ...(rev > 0 ? { "If-Match": `"${rev}"` } : { "If-None-Match": "*" }),
+      ...(creating && rev === 0 ? { "If-Match": '"0"' } : {}),
     };
     const r = await doFetch(url, {
       method: "PUT",
@@ -400,7 +402,10 @@ export function createStore({
       while (pending.length) {
         const id = pending[0].id;
         const batch = pending.filter((o) => o.id === id);
-        const lastN = batch[batch.length - 1].n;
+        const last = batch[batch.length - 1],
+          lastN = last.n,
+          creating = batch[0].type === "createEpisode",
+          undoing = last.type === "undoEpisodeCapture";
         const desired = batch.reduce((b, op) => {
           if (op.type === "createEpisode") return op.arg;
           if (
@@ -459,11 +464,11 @@ export function createStore({
               break;
             }
           }
-          if (batch.length === 1 && batch[0].type === "createEpisode" && body === base[id]) {
+          if (batch.length === 1 && creating && body === base[id]) {
             settle(id, body, revs[id], lastN); // The earlier create reached the server before the reply was lost.
             break;
           }
-          const res = await send(id, body, revs[id] || 0);
+          const res = await send(id, body, revs[id] || 0, { creating, undoing });
           if (stopped) throw new Stop();
           if (res.status === 200 || res.status === 204) {
             settle(id, body, res.rev, lastN);
@@ -477,9 +482,17 @@ export function createStore({
           if (res.status === 409) {
             if (++conflicts > MAX_CONFLICTS) throw new Error("kept conflicting");
             adopt(id, res.rev, res.body); // someone saved first: take their copy and replay our changes on it
+            if (creating && res.body == null && res.rev > 0) {
+              dropBatch(id, lastN, "This episode was removed on another device.", {
+                conflict: true,
+                deleted: true,
+                body: desired,
+              });
+              break;
+            }
             // A delete is not replayed over a copy that changed since this device last saw it: the person chooses
             // in Held changes ("Keep server copy", or "Use my change" to delete it anyway).
-            if (body === undefined && res.body != null) {
+            if (body === undefined && res.body != null && !undoing) {
               dropBatch(
                 id,
                 lastN,

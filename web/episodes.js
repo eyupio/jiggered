@@ -1,5 +1,13 @@
 // New captures and edits have separate device drafts; a server acknowledgement completes a save.
-import { $, html, setHTML, saveFeedback, fmtWhen } from "./util.js";
+import {
+  $,
+  html,
+  setHTML,
+  saveFeedback,
+  fmtWhen,
+  formatEpisodeTime,
+  episodeSymptoms,
+} from "./util.js";
 import { PICKER, usage, favourites, matches } from "./picker.js";
 import {
   ONSET,
@@ -10,12 +18,18 @@ import {
   validateEpisodeTimes,
 } from "./model.js";
 
+export function createEpisode(ctx, details, now = new Date()) {
+  const id = "e-" + now.getTime() + String(Math.floor(Math.random() * 10000)).padStart(4, "0");
+  const record = { ...details, capturedAt: now.toISOString() };
+  return { id, record, ticket: ctx.store.dispatch({ id, type: "createEpisode", arg: record }) };
+}
+
 export function renderOngoing(ctx, el) {
   const items = ongoingEpisodes(ctx.store.all());
   el.hidden = !items.length;
   setHTML(
     el,
-    html`<h2>Still going (${items.length})</h2>${items.slice(0, 10).map(([id, e]) => html`<div class="ongoing-item"><p>${fmtWhen(e.when, ctx.settings().locale)} · ${e.symptoms.join(", ") || "Episode"}</p><div class="row"><button class="secondary" data-end-episode-now="${id}">Ended just now</button><button class="secondary" data-finish-episode="${id}">Ended earlier…</button></div></div>`)}${items.length > 10 ? html`<p>More ongoing episodes are in History.</p>` : ""}`,
+    html`<h2>Still going (${items.length})</h2>${items.slice(0, 10).map(([id, e]) => html`<div class="ongoing-item"><p>${formatEpisodeTime(e, ctx.settings().locale)} · ${episodeSymptoms(e)}</p><div class="row"><button class="secondary" data-end-episode-now="${id}">Ended just now</button><button class="secondary" data-finish-episode="${id}">Ended earlier…</button></div></div>`)}${items.length > 10 ? html`<p>More ongoing episodes are in History.</p>` : ""}`,
   );
 }
 
@@ -29,9 +43,10 @@ export function endEpisodeNow(ctx, id) {
       ? Date.parse(e.when + "Z") - e.whenOffset * 60000
       : new Date(e.when).getTime(),
     minutes = (now.getTime() - start) / 60000;
-  if (!Number.isFinite(minutes) || minutes < 0) return;
-  const duration =
-    minutes < 15
+  if ((e.when || !e.capturedLocal) && (!Number.isFinite(minutes) || minutes < 0)) return;
+  const duration = !e.when
+    ? "Ended (duration unknown)"
+    : minutes < 15
       ? "Under 15 min"
       : minutes < 60
         ? "15–60 min"
@@ -89,6 +104,7 @@ export function init(ctx) {
     ticket = null,
     original = {},
     submitted = null,
+    originFocus = null,
     origin = ""; // the tab an edit was started from; its back button returns there
   // Drafts are dropped seven days after the last change (see createDrafts in device.js).
   const keepUntil = (at) =>
@@ -110,6 +126,7 @@ export function init(ctx) {
     endedAt: $("ep-ended").value,
     before: picked("trig"),
     notes: $("ep-notes").value,
+    ...(original.capturedLocal ? { changeFromUsual: $("ep-change").checked } : {}),
   });
   const remember = () => {
     if (dirty) drafts?.put(slot(), { body: body(), original, submitted });
@@ -231,7 +248,7 @@ export function init(ctx) {
     const current = $("ep-dur").value;
     setHTML(
       $("ep-dur"),
-      html`<option value="" disabled>Choose how long it lasted</option>${[...new Set([...DURATIONS, ...(ep?.duration ? [ep.duration] : [])])].map((d) => html`<option>${d}</option>`)}`,
+      html`<option value=""${original.capturedLocal ? "" : " disabled"}>${original.capturedLocal ? "Not recorded" : "Choose how long it lasted"}</option>${[...new Set([...DURATIONS, ...(ep?.duration ? [ep.duration] : [])])].map((d) => html`<option>${d}</option>`)}`,
     );
     $("ep-dur").value = current;
   }
@@ -239,7 +256,8 @@ export function init(ctx) {
     const ep = readableEpisode(value);
     chipsKey = "";
     build(ep);
-    $("ep-when").value = ep.when || nowLocal();
+    $("ep-when").value = ep.when || (original.capturedLocal ? "" : nowLocal());
+    $("ep-change").checked = ep.changeFromUsual === true;
     for (const name of ["sym", "onset", "trig"]) {
       const values = name === "sym" ? ep.symptoms : name === "trig" ? ep.before : [ep.onset];
       form.querySelectorAll(`input[name=${name}]`).forEach((i) => {
@@ -289,7 +307,9 @@ export function init(ctx) {
       remember();
     }
     origin = from !== "episode" && TAB_NAMES[from] ? from : "";
+    originFocus = document.activeElement;
     ctx.go("episode");
+    if (!finish && original.capturedLocal) $("ep-title").focus();
     if (finish) {
       $("ep-dur").focus();
       $("eptoast").textContent =
@@ -425,6 +445,9 @@ export function init(ctx) {
       const back = origin;
       origin = "";
       ctx.go(back); // an edit that began in History or Today ends there
+      if (originFocus?.isConnected) originFocus.focus({ preventScroll: true });
+      else $(`t-${back}`)?.focus({ preventScroll: true });
+      originFocus = null;
     }
   });
   $("ep-discard").addEventListener("click", () => {
@@ -447,7 +470,7 @@ export function init(ctx) {
       return note(
         "Tick at least one symptom or write a note, so this episode means something later.",
       );
-    if (!value.duration) {
+    if (!value.duration && !original.capturedLocal) {
       note("Choose how long it lasted, or Still going if it hasn't stopped.");
       durProblem("Choose how long it lasted, or Still going.");
       $("ep-dur").focus();
@@ -462,8 +485,8 @@ export function init(ctx) {
     }
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (!editing || value.when !== original.when) {
-      value.whenZone = zone;
-      value.whenOffset = -new Date(value.when).getTimezoneOffset();
+      value.whenZone = value.when ? zone : "";
+      value.whenOffset = value.when ? -new Date(value.when).getTimezoneOffset() : null;
     }
     if (value.endedAt && value.endedAt !== original.endedAt) {
       value.endZone = zone;
@@ -473,9 +496,7 @@ export function init(ctx) {
       value.endZone = "";
       value.endOffset = null;
     }
-    const now = new Date();
-    const id =
-      editing || "e-" + now.getTime() + String(Math.floor(Math.random() * 10000)).padStart(4, "0");
+    let id = editing;
     const patch = editing
       ? Object.fromEntries(
           Object.entries(value).filter(
@@ -488,14 +509,15 @@ export function init(ctx) {
       return;
     }
     // onChange runs during dispatch; ticket is available once dispatch returns.
-    ticket = ctx.store.dispatch({
-      id,
-      type: editing ? "patch" : "createEpisode",
-      arg: editing ? patch : { ...patch, capturedAt: now.toISOString() },
-      ...(editing
-        ? { original, before: Object.fromEntries(Object.keys(patch).map((k) => [k, original[k]])) }
-        : {}),
-    });
+    if (editing)
+      ticket = ctx.store.dispatch({
+        id,
+        type: "patch",
+        arg: patch,
+        original,
+        before: Object.fromEntries(Object.keys(patch).map((k) => [k, original[k]])),
+      });
+    else ({ id, ticket } = createEpisode(ctx, value));
     submitted = { id, n: ticket.n };
     remember();
     render();
@@ -507,10 +529,25 @@ export function init(ctx) {
   function render() {
     build(editing ? original : null);
     renderEnd();
+    const quick = Boolean(original.capturedLocal);
+    $("ep-when").required = !quick;
+    $("ep-when-label").textContent = quick ? "About when it started (optional)" : "When it started";
+    $("ep-dur-label").textContent = quick
+      ? "How long it lasted (optional)"
+      : "How long it lasted (required)";
+    $("ep-change-row").hidden = !quick;
+    $("ep-captured").hidden = !quick;
+    $("ep-captured").textContent = quick
+      ? `Captured ${fmtWhen(original.capturedLocal, ctx.settings().locale)}`
+      : "";
     $("ep-when").max = !editing || !Number.isFinite(original.whenOffset) ? nowLocal() : "";
     $("ep-ended").max = !editing || !Number.isFinite(original.endOffset) ? nowLocal() : "";
     // The page heading already says "Log a symptom episode"; this one only appears to say it is an edit.
-    $("ep-title").textContent = editing ? "Edit episode" : "Log an episode";
+    $("ep-title").textContent = quick
+      ? "Add capture details"
+      : editing
+        ? "Edit episode"
+        : "Log an episode";
     $("ep-title").hidden = !editing;
     $("ep-save").textContent = editing ? "Save changes" : "Save episode";
     $("ep-cancel").hidden = !editing;

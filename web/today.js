@@ -22,6 +22,7 @@ import {
   setHTML,
   uid,
   fmtLongDay,
+  fmtWhen,
   signed,
   minus,
   confirmDialog,
@@ -40,7 +41,7 @@ import {
 } from "./calendar-model.js";
 import { normaliseProfile } from "./profile.js";
 import { historyInsights } from "./history-model.js";
-import { renderOngoing } from "./episodes.js";
+import { createEpisode, renderOngoing } from "./episodes.js";
 import { PICKER, usage, favourites, groupItems, matches, selection } from "./picker.js";
 import { savedText, savedCount } from "./view-state.js";
 import { validDate } from "./history-model.js";
@@ -56,6 +57,8 @@ import {
   hhmm,
   addDays,
   listDays,
+  nowLocal,
+  operationConflicts,
 } from "./model.js";
 
 const named = (s) => s[0].toUpperCase() + s.slice(1);
@@ -84,6 +87,76 @@ export function init(ctx) {
     onboardingSeen = false; // re-choosing a check-in that is set; whether the first-run checklist showed this session
   const entryForm = $("entry-form");
   let pillsKey = "";
+  let capture = null;
+  $("capture-now").addEventListener("click", () => {
+    const now = new Date();
+    capture = createEpisode(ctx, { capturedLocal: nowLocal(now) }, now);
+    renderCapture(false);
+  });
+  $("capture-detail").addEventListener("click", () => {
+    if (capture) ctx.editEpisode(capture.id);
+  });
+  $("capture-undo").addEventListener("click", () => {
+    if (!capture) return;
+    const failure = ctx.store
+      .failures()
+      .find((f) =>
+        f.ops.some((op) => op.n === capture.ticket.n || op.retryOf === capture.ticket.n),
+      );
+    if (failure) ctx.store.discardFailed(failure.key);
+    else
+      capture.undo = ctx.store.dispatch({
+        id: capture.id,
+        type: "undoEpisodeCapture",
+        arg: capture.record,
+      });
+    $("capture-now").focus();
+    renderCapture(false);
+  });
+
+  function renderCapture(past) {
+    $("today-capture").hidden = past;
+    const state = ctx.store.status();
+    $("capture-now").disabled = !!(
+      state.readOnly ||
+      state.restoring ||
+      (!state.loaded && !state.durable)
+    );
+    const outcome = capture && ctx.store.outcome((capture.undo || capture.ticket).n);
+    const el = $("capture-status");
+    let message = "";
+    if (capture) {
+      const verb = capture.undo ? "Undo" : "Capture";
+      if (outcome === "saved")
+        message = capture.undo
+          ? "Capture undone."
+          : `Capture saved · ${fmtWhen(capture.record.capturedLocal, ctx.settings().locale)}. Find it in History.`;
+      if (outcome === "failed") message = `${verb} refused. See Held changes.`;
+      if (outcome === "discarded") message = `${verb} discarded.`;
+      if (outcome === "pending")
+        message = state.durable
+          ? `${verb} queued on this device${state.serverStatus ? ". Server unavailable. Retrying…" : "."}`
+          : state.localError
+            ? `${verb} could not be stored on this device. Keep this page open.`
+            : `Storing ${verb.toLowerCase()} on this device…`;
+    }
+    if (el.textContent !== message) el.textContent = message;
+    $("capture-hint").hidden = !!message;
+    el.classList.toggle(
+      "err",
+      outcome === "failed" || (outcome === "pending" && !!state.localError),
+    );
+    const visible = capture && !capture.undo && outcome !== "discarded";
+    const record = visible && ctx.store.view(capture.id);
+    $("capture-detail").hidden = !record || outcome === "failed";
+    $("capture-undo").hidden =
+      !visible ||
+      (outcome !== "failed" &&
+        (!record ||
+          operationConflicts({ type: "undoEpisodeCapture", arg: capture.record }, record).length >
+            0));
+    $("capture-undo").disabled = !!(state.readOnly || state.restoring);
+  }
 
   const key = () => viewDate ?? ctx.today();
   const id = () => dayId(key());
@@ -872,6 +945,7 @@ export function init(ctx) {
       d = day(),
       k = key(),
       past = k !== ctx.today();
+    renderCapture(past);
     const budget = d.budget ?? S.budget,
       spent = used(d),
       cap = capOf(d, S),

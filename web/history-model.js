@@ -3,6 +3,7 @@ import {
   addDays,
   listDays,
   listEpisodes,
+  episodeWhen,
   selectHistoryFrom,
   used,
   capOf,
@@ -55,7 +56,7 @@ export function historyRange(docs, today, preset = "30", records) {
   const { days, episodes } = records || { days: listDays(docs), episodes: listEpisodes(docs) };
   const dates = [
     ...days.map((d) => d.date),
-    ...episodes.map(([, e]) => e.when.slice(0, 10)),
+    ...episodes.map(([, e]) => episodeWhen(e).slice(0, 10)),
   ].filter((d) => validDate(d) && d <= today);
   return { from: dates.reduce((a, b) => (a < b ? a : b), today), to: today };
 }
@@ -93,7 +94,7 @@ export function historyInsights(docs, S, today, filters = {}, records) {
   const span = Math.round(ordinal(to) - ordinal(from)) + 1;
   const selected = selectHistoryFrom(prepared.days, prepared.episodes, { ...filters, from, to });
   selected.days = selected.days.filter((d) => validDate(d.date));
-  selected.episodes = selected.episodes.filter(([, e]) => validDate(e.when.slice(0, 10)));
+  selected.episodes = selected.episodes.filter(([, e]) => validDate(episodeWhen(e).slice(0, 10)));
   const { days, episodes } = selected;
   const previousTo = addDays(from, -1),
     previousFrom = addDays(from, -span);
@@ -127,7 +128,7 @@ export function historyInsights(docs, S, today, filters = {}, records) {
     if (d.status) b[d.status]++;
     if (d.poorSleep) b.poorSleep++;
   }
-  for (const [, e] of episodes) bucketFor(e.when.slice(0, 10)).episodes++;
+  for (const [, e] of episodes) bucketFor(episodeWhen(e).slice(0, 10)).episodes++;
   for (const b of buckets) {
     const logged = b.days.filter((d) => d.entries.length);
     b.avgSpent = average(logged.map(spent));

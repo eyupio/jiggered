@@ -13,6 +13,7 @@ const res = (status, body, headers = {}) => ({
 // A server with the same contract as the real one: revisions, If-Match, If-None-Match, 409 with the current doc.
 class FakeServer {
   docs = new Map();
+  deleted = new Map();
   requests = [];
   down = false; // connection fails
   loseReply = 0; // apply the next N writes, then drop the connection before replying
@@ -63,6 +64,7 @@ class FakeServer {
           Number(String(h["If-Match"]).replaceAll('"', "")) !== curRev
         )
           return res(409, { rev: curRev, body: cur.body });
+        if (cur) this.deleted.set(id, cur.rev);
         this.docs.delete(id);
         return res(204, null);
       }
@@ -73,12 +75,16 @@ class FakeServer {
       ) {
         return res(409, { rev: curRev, body: cur ? cur.body : null });
       }
-      this.docs.set(id, { rev: curRev + 1, body: JSON.parse(opts.body) });
+      const floor = this.deleted.get(id) || 0;
+      if (!cur && floor && h["If-None-Match"] === "*" && h["If-Match"] === '"0"')
+        return res(409, { rev: floor, body: null });
+      const rev = Math.max(curRev, floor) + 1;
+      this.docs.set(id, { rev, body: JSON.parse(opts.body) });
       if (this.loseReply > 0) {
         this.loseReply--;
         throw new TypeError("connection reset");
       }
-      return res(200, { rev: curRev + 1 });
+      return res(200, { rev });
     } finally {
       this.inflight--;
     }
@@ -778,6 +784,40 @@ test("an Episode create with an occupied identity keeps both copies available", 
   await phone.store.retryFailed(held.key);
   assert.equal(phone.store.status().failed, 0);
   assert.deepEqual(s.docs.get(id).body, capture, "an explicit choice uses the held capture");
+});
+
+test("an unacknowledged Episode create respects a later deletion", async () => {
+  const s = new FakeServer();
+  const phone = device(s),
+    laptop = device(s);
+  const id = "e-903",
+    capture = { capturedAt: "2026-11-19T11:00:00Z" };
+  s.loseReply = 1;
+  await phone.store.dispatch(op(id, "createEpisode", capture));
+  await laptop.store.load();
+  await laptop.store.dispatch(op(id, "remove"));
+  await phone.store.flush();
+  assert.equal(s.docs.has(id), false);
+  assert.deepEqual(phone.store.failures()[0].body, capture);
+});
+
+test("capture Undo works after a lost acknowledgement and holds competing edits", async () => {
+  const s = new FakeServer();
+  const phone = device(s),
+    laptop = device(s);
+  const capture = { capturedAt: "2026-11-19T11:00:00Z" };
+  s.loseReply = 1;
+  await phone.store.dispatch(op("e-904", "createEpisode", capture));
+  await phone.store.dispatch(op("e-904", "undoEpisodeCapture", capture));
+  assert.equal(s.docs.has("e-904"), false);
+  assert.equal(phone.store.status().failed, 0);
+
+  await phone.store.dispatch(op("e-905", "createEpisode", capture));
+  await laptop.store.load();
+  await laptop.store.dispatch(op("e-905", "patch", { notes: "Added elsewhere" }));
+  await phone.store.dispatch(op("e-905", "undoEpisodeCapture", capture));
+  assert.equal(phone.store.status().failed, 1);
+  assert.equal(s.docs.get("e-905").body.notes, "Added elsewhere");
 });
 
 test("episode field patches preserve another device's notes while finishing", async () => {

@@ -383,6 +383,8 @@ export const gapSignature = (gap) =>
 export function operationConflicts(op, body) {
   if (op.type === "createEpisode" && body && body.capturedAt !== op.arg.capturedAt)
     return ["episode identity"];
+  if (op.type === "undoEpisodeCapture")
+    return body && !equal(body, op.arg) ? ["episode details"] : [];
   if (!op.before) return [];
   if (body == null) return ["deleted record"];
   if (op.type === "editEntry") {
@@ -509,7 +511,7 @@ const DAY_OPS = {
 
 // applyOp returns the doc after the operation, or undefined if the doc is gone.
 export function applyOp(op, body) {
-  if (op.type === "remove") return undefined;
+  if (op.type === "remove" || op.type === "undoEpisodeCapture") return undefined;
   if (op.type === "replace") return op.arg;
   if (op.type === "createEpisode") return body ?? op.arg;
   if (op.type === "settingsPatch") {
@@ -575,12 +577,14 @@ export function listDays(docs) {
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
+export const episodeWhen = (e) => e.capturedLocal || e.when || "";
+
 export function listEpisodes(docs) {
   return Object.entries(docs)
     .filter(([k]) => isEpisodeId(k))
-    .filter(([, v]) => v && typeof v.when === "string")
+    .filter(([, v]) => v && (typeof v.when === "string" || typeof v.capturedLocal === "string"))
     .map(([id, v]) => [id, readableOf(v, () => readableEpisode(v))])
-    .sort((a, b) => b[1].when.localeCompare(a[1].when));
+    .sort((a, b) => episodeWhen(b[1]).localeCompare(episodeWhen(a[1])));
 }
 
 const top = (counts, n) =>
@@ -600,7 +604,9 @@ export function trends(docs, S, today, window = 30) {
   const sleepy = days.filter((d) => d.poorSleep);
   const since = (n) => addDays(today, -(n - 1)) + "T00:00";
   const eps = listEpisodes(docs).map(([, e]) => e);
-  const recent90 = eps.filter((e) => e.when >= since(90) && e.when < addDays(today, 1) + "T00:00");
+  const recent90 = eps.filter(
+    (e) => episodeWhen(e) >= since(90) && episodeWhen(e) < addDays(today, 1) + "T00:00",
+  );
   return {
     window,
     green: count("green"),
@@ -612,8 +618,9 @@ export function trends(docs, S, today, window = 30) {
       : null,
     poorSleepDays: sleepy.length,
     poorSleepBad: sleepy.filter((d) => d.status === "amber" || d.status === "red").length,
-    episodes30: eps.filter((e) => e.when >= since(30) && e.when < addDays(today, 1) + "T00:00")
-      .length,
+    episodes30: eps.filter(
+      (e) => episodeWhen(e) >= since(30) && episodeWhen(e) < addDays(today, 1) + "T00:00",
+    ).length,
     episodes90: recent90.length,
     topTriggers: top(tally(recent90.map((e) => e.before)), 3),
     topSymptoms: top(tally(recent90.map((e) => e.symptoms)), 3),
@@ -679,11 +686,14 @@ export function episodesCsv(docs, { includeNotes = true } = {}) {
       "start_utc_offset_minutes",
       "end_time_zone",
       "end_utc_offset_minutes",
+      "captured_at_utc",
+      "onset_is_approximate",
+      "change_from_usual",
     ],
   ];
   for (const [, e] of listEpisodes(docs).reverse()) {
     rows.push([
-      e.when,
+      e.when || "",
       (e.symptoms || []).join("; "),
       e.onset || "",
       e.duration || "",
@@ -694,6 +704,9 @@ export function episodesCsv(docs, { includeNotes = true } = {}) {
       e.whenOffset ?? "",
       e.endZone || "",
       e.endOffset ?? "",
+      e.capturedAt || "",
+      e.capturedLocal && e.when ? "yes" : "",
+      e.changeFromUsual ? "yes" : "",
     ]);
   }
   return csv(rows);
@@ -713,7 +726,11 @@ export function summary(docs, S, range, today) {
   const count = (s) => days.filter((d) => d.status === s).length;
   return {
     from: all
-      ? [today, ...days.map((d) => d.date), ...episodes.map((e) => e.when.slice(0, 10))].sort()[0]
+      ? [
+          today,
+          ...days.map((d) => d.date),
+          ...episodes.map((e) => episodeWhen(e).slice(0, 10)),
+        ].sort()[0]
       : from,
     to,
     days,
@@ -829,11 +846,19 @@ export function selectHistoryFrom(days, episodes, filters = {}) {
   );
   const selectedEpisodes = episodes.filter(
     ([, e]) =>
-      between(e.when.slice(0, 10)) &&
+      between(episodeWhen(e).slice(0, 10)) &&
       (!symptom || (e.symptoms || []).includes(symptom)) &&
       (!ongoing || (e.duration === "Still going" && !e.endedAt)) &&
       contains(e, () =>
-        [e.when, ...(e.symptoms || []), ...(e.before || []), e.notes || ""].join(" "),
+        [
+          episodeWhen(e),
+          e.when,
+          e.capturedLocal ? "Something changed" : "",
+          e.changeFromUsual ? "Change from usual" : "",
+          ...(e.symptoms || []),
+          ...(e.before || []),
+          e.notes || "",
+        ].join(" "),
       ),
   );
   return { days: selectedDays, episodes: selectedEpisodes };
@@ -844,6 +869,8 @@ export function readableEpisode(e) {
   const names = (value) => (Array.isArray(value) ? value.filter((x) => typeof x === "string") : []);
   return {
     ...e,
+    when: typeof e.when === "string" ? e.when : "",
+    capturedLocal: typeof e.capturedLocal === "string" ? e.capturedLocal : "",
     symptoms: names(e.symptoms),
     before: names(e.before),
     notes: typeof e.notes === "string" ? e.notes : "",
@@ -864,7 +891,8 @@ export function validateEpisodeTimes(value, original = {}, now = new Date()) {
     value.endedAt === original.endedAt && Number.isFinite(original.endOffset)
       ? recordedInstant(value.endedAt, original.endOffset)
       : localInstant(value.endedAt);
-  if (!value.when || !Number.isFinite(start)) return ["ep-when", "Choose when it started."];
+  if ((!original.capturedLocal || value.when) && !Number.isFinite(start))
+    return ["ep-when", "Choose when it started."];
   if (start > now.getTime())
     return ["ep-when", "Start time can't be in the future. Choose a time before now."];
   if (value.endedAt && !Number.isFinite(end))
