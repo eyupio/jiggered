@@ -158,6 +158,9 @@
   max-width: 640px;
   min-height: 2lh;
 }
+.dashboard-masthead #view-description:empty {
+  display: none;
+}
 .dashboard-emblem {
   flex: none;
   position: relative;
@@ -722,4 +725,38 @@
 .app-shell #account-panel,
 .app-shell #help-panel {
   max-width: 820px;
+}
+
+#today-panel[data-view="symptoms"]
+  > :is(.today-side, .activities-panel, #onboarding, #weekly-review, #today-timeline-panel) {
+  display: none;
+}
+
+#today-panel[data-view="symptoms"] {
+  max-width: 560px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#today-panel[data-view="symptoms"] > *,
+#today-panel[data-view="both"] > #today-plan {
+  grid-column: 1 / -1;
+}
+
+#today-panel[data-view="both"] > #today-plan {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+#today-observation {
+  flex-wrap: wrap;
+}
+
+@media (min-width: 960px) {
+  #today-panel > #today-observation {
+    grid-column: 1 / -1;
+  }
 }

@@ -422,6 +422,15 @@ function fatal(text, { retry = false } = {}) {
   const scrolls = { ...ui.get("nav").scrolls };
   let active = "today",
     beforeHelp = "today";
+  function positionDefaultsOffer() {
+    const offer = $("defaults-notice"),
+      today = $("today-panel"),
+      anchor =
+        active === "today" && ["symptoms", "both"].includes(today.dataset.view)
+          ? today
+          : $("recovery");
+    if (anchor.nextElementSibling !== offer) anchor.after(offer);
+  }
   function go(tab) {
     if (tab === "help" && active !== "help") beforeHelp = active;
     if (ready && tab !== active) saveNav();
@@ -450,6 +459,7 @@ function fatal(text, { retry = false } = {}) {
     }
     for (const t of Object.keys(views)) $(t + "-panel").hidden = t !== tab;
     const shown = views[tab].show();
+    positionDefaultsOffer();
     ui.details($(tab + "-panel"), true);
     $("t-" + tab)?.scrollIntoView({ block: "nearest", inline: "nearest" }); // Help has no tab of its own // on a narrow phone the tab bar scrolls sideways
     scrollTo(0, Math.max(0, Number(scrolls[tab]) || 0));
@@ -464,6 +474,7 @@ function fatal(text, { retry = false } = {}) {
     accountView.identity(ctx);
     notice.update();
     views[active] && views[active].render();
+    positionDefaultsOffer();
   };
   $("tabs").addEventListener("click", (e) => {
     const b = e.target.closest("button");

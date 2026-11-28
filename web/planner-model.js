@@ -16,7 +16,14 @@ export function energyFlow(day, settings) {
 export function forecast(docs, date, settings) {
   const plan = docs[planId(date)] || {};
   const day = readableDay(docs[dayId(date)], date);
-  const logged = !!docs[dayId(date)];
+  // A diary-only Day records a symptom observation without starting an energy log.
+  const logged =
+    !!docs[dayId(date)] &&
+    (day.symptomFree === undefined ||
+      day.budget !== undefined ||
+      !!day.status ||
+      !!day.poorSleep ||
+      day.entries.length > 0);
   const allowance = logged ? capOf(day, settings) : (plan.allowance ?? settings.budget);
   const rows = planRows(plan);
   const done = rows.filter((e) => day.entries.some((a) => a.id === plannedEntryId(date, e.id)));

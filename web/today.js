@@ -26,6 +26,7 @@ import {
   signed,
   minus,
   confirmDialog,
+  saveFeedback,
   sheetMode,
 } from "./util.js";
 import {
@@ -96,7 +97,11 @@ export function init(ctx) {
   $("capture-detail").addEventListener("click", () => {
     if (capture) ctx.editEpisode(capture.id);
   });
-  $("capture-adjust").addEventListener("click", () => ctx.adjustPlan(capture.id));
+  $("capture-adjust").addEventListener("click", () => {
+    const id = capture && !capture.undo && !$("capture-detail").hidden ? capture.id : null;
+    if (id) ctx.adjustPlan(id);
+    else ctx.openPlan(ctx.today());
+  });
   $("capture-undo").addEventListener("click", () => {
     if (!capture) return;
     const failure = ctx.store
@@ -116,7 +121,9 @@ export function init(ctx) {
   });
 
   function renderCapture(past) {
-    $("today-capture").hidden = past;
+    const view = $("today-panel").dataset.view;
+    $("today-capture").hidden = past || view === "energy";
+    $("today-observation").hidden = past || (view !== "symptoms" && view !== "both");
     const state = ctx.store.status();
     $("capture-now").disabled = !!(
       state.readOnly ||
@@ -142,7 +149,7 @@ export function init(ctx) {
             : `Storing ${verb.toLowerCase()} on this device…`;
     }
     if (el.textContent !== message) el.textContent = message;
-    $("capture-hint").hidden = !!message;
+    $("capture-hint").hidden = !!message || view === "both";
     el.classList.toggle(
       "err",
       outcome === "failed" || (outcome === "pending" && !!state.localError),
@@ -150,7 +157,8 @@ export function init(ctx) {
     const visible = capture && !capture.undo && outcome !== "discarded";
     const record = visible && ctx.store.view(capture.id);
     $("capture-detail").hidden = !record || outcome === "failed";
-    $("capture-adjust").hidden = !record || outcome === "failed";
+    $("capture-adjust").hidden =
+      view === "symptoms" || (view !== "both" && (!record || outcome === "failed"));
     $("capture-undo").hidden =
       !visible ||
       (outcome !== "failed" &&
@@ -183,6 +191,32 @@ export function init(ctx) {
       },
     });
   };
+
+  let observationTicket = null;
+  $("today-symptom-free").addEventListener("click", () => {
+    if (observationTicket || !writable() || key() !== ctx.today()) return;
+    const original = ctx.store.view(id());
+    observationTicket = ctx.store.dispatch({
+      id: id(),
+      type: "observeSymptoms",
+      arg: { symptomFree: original?.symptomFree !== true },
+      before: { symptomFree: original?.symptomFree },
+      original,
+    });
+    renderObservation();
+    observationTicket?.then(renderObservation);
+  });
+
+  function renderObservation() {
+    const button = $("today-symptom-free"),
+      marked = ctx.store.view(id())?.symptomFree === true;
+    button.textContent = marked ? "Remove symptom-free record" : "Mark today symptom-free";
+    if (observationTicket) {
+      const state = saveFeedback(ctx.store, observationTicket, $("today-observation-status"));
+      if (state !== "pending") observationTicket = null;
+    }
+    button.disabled = !writable() || !!observationTicket;
+  }
 
   function open(date) {
     viewDate = date === ctx.today() ? null : date;
@@ -947,7 +981,20 @@ export function init(ctx) {
       d = day(),
       k = key(),
       past = k !== ctx.today();
+    const view = past ? "" : normaliseProfile(ctx.store.view("settings")?.profile).todayView;
+    const panel = $("today-panel"),
+      plan = $("today-plan"),
+      capturePanel = $("today-capture");
+    const focusedView = view === "both" || view === "symptoms";
+    $("view-heading").textContent = focusedView ? "Today" : $("t-today").dataset.heading;
+    $("view-description").textContent = focusedView ? "" : $("t-today").dataset.description;
+    if (panel.dataset.view !== view) {
+      panel.dataset.view = view;
+      if (view === "both") capturePanel.after(plan);
+      else $("energy-flow").after(plan);
+    }
     renderCapture(past);
+    renderObservation();
     const budget = d.budget ?? S.budget,
       spent = used(d),
       cap = capOf(d, S),
@@ -1000,6 +1047,7 @@ export function init(ctx) {
     $("balance-label").textContent = copy(balanceLabel(left, cap));
     document.querySelector(".energy-spoon").toggleAttribute("hidden", themeOf(ctx) !== "spoons");
     renderOngoing(ctx, $("today-ongoing"));
+    if (view === "energy") $("today-ongoing").hidden = true;
     $("spentline").textContent = `Net ${signed(spent)}`;
 
     // The ring is a view of the saved allowance, not a target. Keep the actual
@@ -1020,7 +1068,7 @@ export function init(ctx) {
       `${d.entries.length} ${d.entries.length === 1 ? "activity" : "activities"} logged`;
 
     renderEnergyFlow(ctx, d, S, committed);
-    renderTodayPlan(ctx, k);
+    renderTodayPlan(ctx, k, view === "both");
     const cells = $("cells");
     // Updated in place so the bar eases between states instead of being rebuilt (which looked like a flash).
     cells.style.gridTemplateColumns = `repeat(${Math.min(budget, 15)},1fr)`;

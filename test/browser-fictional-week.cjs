@@ -6,6 +6,15 @@ const { baseline, expected } = fixture;
 const loaded = (page) => page.locator("body:not(.app-loading) #t-today").waitFor();
 const saved = (page) =>
   page.waitForFunction(() => document.querySelector("#sync")?.dataset.state === "saved");
+const chooseTodayView = async (page, value) => {
+  await page.locator("#t-account").click();
+  await page.locator("#account-tab-profile").click();
+  await page.locator('[name="todayView"]').selectOption(value);
+  await page.locator("#profile-save").click();
+  await page.locator("#profile-msg").filter({ hasText: "Saved." }).waitFor();
+  await page.locator("#t-today").click();
+  await page.locator(`#today-panel[data-view="${value}"]`).waitFor();
+};
 const exportAccount = async (page) => {
   const response = await page.request.get("/api/export");
   assert.ok(response.ok(), "Account export succeeds");
@@ -67,6 +76,16 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   }
 
   const desktop = pages[0].page;
+  await chooseTodayView(desktop, "symptoms");
+  await desktop.locator(".checkin-panel").waitFor({ state: "hidden" });
+  await harness.screenshot(desktop, "stage4-fresh-diary-desktop.png");
+  await desktop.locator("#capture-now").press("Enter");
+  await desktop.locator("#capture-status").filter({ hasText: "Capture saved" }).waitFor();
+  const diary = await exportAccount(desktop);
+  assert.equal(Object.keys(diary).filter((id) => id.startsWith("e-")).length, 1);
+  assert.ok(!Object.keys(diary).some((id) => id.startsWith("d-")));
+  await desktop.locator("#capture-undo").press("Enter");
+  await desktop.locator("#capture-status").filter({ hasText: "Capture undone" }).waitFor();
   // Each viewport has its own browser context and device copy.
   await pages[0].open("account");
   await desktop.locator("#account-tab-data").click();
@@ -132,7 +151,12 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   const confirm = desktop.locator("#plan-adjust-save");
   await planList.getByRole("button", { name: "Adjust Work call" }).press("Enter");
   await confirm.press("Enter");
-  assert.deepEqual(await exportAccount(desktop), baseline, "keeping the call does not log it");
+  await saved(desktop);
+  const kept = await exportAccount(desktop);
+  assert.deepEqual(kept[`d-${from}`], baseline[`d-${from}`], "keeping the call does not log it");
+  const keptCall = kept[`p-${from}`].entries.find((row) => row.a === "Work call");
+  assert.equal(keptCall.adjustments.at(-1).action, "keep");
+  assert.equal(keptCall.adjustments.at(-1).episode, undefined);
   const adjustShop = () =>
     planList.getByRole("button", { name: "Adjust Food shop" }).press("Enter");
   await adjustShop();
@@ -153,7 +177,7 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   await desktop.locator("#toastbar").getByRole("button", { name: "Undo" }).press("Enter");
   await undoMove;
   await saved(desktop);
-  assert.deepEqual(await exportAccount(desktop), baseline, "Undo returns both reservations");
+  assert.deepEqual(await exportAccount(desktop), kept, "Undo returns both reservations");
 
   // The server commits both documents, but the first response disappears.
   let replied;
@@ -182,7 +206,7 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   const exported = await exportAccount(desktop);
   assert.deepEqual(
     exported[`p-${from}`].entries,
-    baseline[`p-${from}`].entries.filter(({ id }) => id !== entry),
+    kept[`p-${from}`].entries.filter(({ id }) => id !== entry),
     "the shop releases its reservation while the call stays",
   );
   assert.deepEqual(
@@ -198,6 +222,11 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   );
   assert.deepEqual(exported[`d-${from}`], baseline[`d-${from}`], "actual usage is unchanged");
   assert.deepEqual(exported[expected.ongoingEpisode], baseline[expected.ongoingEpisode]);
+  // Return the shop so the Both walkthrough can move it while offline.
+  const resetShop = moveSaved();
+  await desktop.locator("#toastbar").getByRole("button", { name: "Undo" }).press("Enter");
+  await resetShop;
+  await saved(desktop);
   // Keyboard capture and Undo use the real server. The check-in is untouched.
   await pages[0].open("today");
   await desktop.route("**/api/docs/e-*", (route) =>
@@ -210,7 +239,7 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   await desktop.locator("#capture-status").filter({ hasText: "Capture saved" }).waitFor();
   await desktop.locator("#capture-undo").press("Enter");
   await desktop.locator("#capture-status").filter({ hasText: "Capture undone" }).waitFor();
-  assert.deepEqual(await exportAccount(desktop), exported);
+  assert.deepEqual(await exportAccount(desktop), kept);
   assert.equal(await desktop.evaluate(() => document.activeElement.id), "capture-now");
 
   const handset = pages[1].page.context();
@@ -220,6 +249,7 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   await phone.reload();
   await loaded(phone);
   await handset.clock.setFixedTime(new Date(expected.changeFromUsual.capturedAt));
+  await chooseTodayView(phone, "both");
   const captureButton = phone.locator("#capture-now");
   const target = await captureButton.boundingBox();
   assert.ok(target && target.height >= 44 && target.y + target.height <= 844);
@@ -227,6 +257,13 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   await handset.setOffline(true);
   await captureButton.tap();
   await phone.locator("#capture-status").filter({ hasText: "queued on this device" }).waitFor();
+  await phone.locator("#capture-adjust").tap();
+  await phone.locator("#plan-list").getByRole("button", { name: "Adjust Food shop" }).tap();
+  await phone.locator("#plan-adjust-action").selectOption("move");
+  assert.equal(await phone.locator("#plan-adjust-link").isChecked(), false);
+  await phone.locator("#plan-adjust-link").check();
+  await phone.locator("#plan-adjust-save").tap();
+  await phone.locator("#plan-adjust").waitFor({ state: "hidden" });
   await phone.close();
   phone = await handset.newPage();
   phone.on("pageerror", (error) => errors.push(error.message));
@@ -315,7 +352,7 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   const captureRow = phone
     .locator("#eps .ep")
     .filter({ has: phone.locator(`[data-id="${captureId}"]`) });
-  assert.doesNotMatch(await captureRow.textContent(), /Linked plan adjustment/);
+  assert.match(await captureRow.textContent(), /Linked plan adjustment · Moved Food shop/);
   await captureRow.getByRole("button", { name: "Edit" }).tap();
   await phone.locator("#ep-plan").tap();
   await phone.locator("#plan-list").getByRole("button", { name: "Adjust Cook dinner" }).tap();
@@ -340,16 +377,71 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   await phone.locator("#t-history").tap();
   if ((await section.getAttribute("open")) == null) await section.locator("summary").tap();
   assert.match(await captureRow.textContent(), /Swapped Cook dinner for Soup and toast/);
-  assert.doesNotMatch(await captureRow.textContent(), /Food shop/);
+  assert.doesNotMatch(await captureRow.textContent(), /Work call/);
+  assert.match(await captureRow.textContent(), /Moved Food shop/);
+
+  await handset.clock.setFixedTime(new Date(expected.explicitlySymptomFree + "T12:00:00Z"));
+  await phone.locator("#t-today").tap();
+  await phone.locator("#today-symptom-free").tap();
+  await phone.locator("#today-observation-status").filter({ hasText: "Saved." }).waitFor();
+  assert.equal(
+    (await exportAccount(phone))[`d-${expected.explicitlySymptomFree}`].symptomFree,
+    true,
+  );
+  await handset.clock.setFixedTime(new Date(expected.changeFromUsual.capturedAt));
+  await phone.locator("#t-history").tap();
+  await phone.locator("#history-range").selectOption("7");
+  await phone.locator("#history-recap summary").tap();
+  const recap = phone.locator("#recap-days");
+  const recapDate = (date) =>
+    recap.locator("li").filter({ has: phone.locator(`[data-recap-day="${date}"]`) });
+  assert.match(await recapDate(expected.unobserved).textContent(), /No observations recorded/);
+  assert.match(
+    await recapDate(expected.explicitlySymptomFree).textContent(),
+    /Marked symptom-free/,
+  );
+  assert.match(await recapDate(from).textContent(), /Moved Food shop.*Linked to a symptom entry/s);
+  await harness.screenshot(phone, "stage4-weekly-recap-phone.png");
+  await recapDate(from).locator("button").tap();
+  assert.equal(await phone.locator("#hist-from").inputValue(), from);
+
+  await desktop.reload();
+  await loaded(desktop);
+  await chooseTodayView(desktop, "energy");
+  await desktop.locator("#capture-now").waitFor({ state: "hidden" });
+  await desktop.locator("#today-plan [data-plan-action=complete][data-id=call]").click();
+  await saved(desktop);
+  const logged = await exportAccount(desktop);
+  assert.ok(logged[`d-${from}`].entries.some((item) => item.a === "Work call"));
+  assert.equal(logged.settings.profile.energyTheme, "spoons");
+  await phone.reload();
+  await loaded(phone);
+  await chooseTodayView(phone, "both");
 
   // Keep the text-scaling probe separate from the native-size touch walkthrough.
   await phone.reload();
   await loaded(phone);
   await phone.locator("#t-today").tap();
   await phone.setViewportSize({ width: 320, height: 844 });
-  await phone.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  await phone.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+    window.scrollTo(0, 0);
+  });
   const enlarged = await phone.locator("#capture-now").boundingBox();
   assert.ok(enlarged && enlarged.x >= 0 && enlarged.x + enlarged.width <= 320);
+  const adjustAction = await phone.locator("#capture-adjust").boundingBox();
+  const remaining = await phone.locator("#today-plan h3").boundingBox();
+  assert.ok(adjustAction && adjustAction.x >= 0 && adjustAction.x + adjustAction.width <= 320);
+  assert.ok(
+    remaining && enlarged.y < adjustAction.y + adjustAction.height && adjustAction.y < remaining.y,
+  );
+  const nextCommitment = await phone
+    .locator("#today-plan")
+    .getByText("Soup and toast")
+    .boundingBox();
+  const tabs = await phone.locator("#tabs").boundingBox();
+  assert.ok(nextCommitment && tabs && nextCommitment.y + nextCommitment.height < tabs.y);
+  await harness.screenshot(phone, "stage4-both-enlarged-phone.png");
   await phone.locator("#t-history").press("Enter");
   if ((await section.getAttribute("open")) == null) await section.locator("summary").press("Enter");
   await phone.locator(`#eps [data-id="${captureId}"].edit`).press("Enter");
@@ -359,6 +451,6 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Fictional week: fresh and planner walkthroughs, offline capture and details, Undo, legacy finish, JSON Export and Restore, atomic plan move, Undo, keep and linked swap",
+    "Fictional week: three Today views, offline capture and linked shop move, recap and symptom-free observation, legacy finish, JSON Export and Restore, atomic move and Undo, keep, linked swap and Done",
   );
 });

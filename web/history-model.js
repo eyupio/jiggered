@@ -4,6 +4,7 @@ import {
   listDays,
   listEpisodes,
   episodeWhen,
+  isEpisodeId,
   selectHistoryFrom,
   used,
   capOf,
@@ -59,6 +60,54 @@ export function historyRange(docs, today, preset = "30", records) {
     ...episodes.map(([, e]) => episodeWhen(e).slice(0, 10)),
   ].filter((d) => validDate(d) && d <= today);
   return { from: dates.reduce((a, b) => (a < b ? a : b), today), to: today };
+}
+
+// A moved entry carries its history to the destination Plan. Attribute each adjustment
+// to its original commitment date, including when its destination is outside the Period.
+export function planAdjustments(docs) {
+  const changes = [];
+  for (const [id, plan] of Object.entries(docs).sort(([a], [b]) => a.localeCompare(b))) {
+    if (!id.startsWith("p-") || !Array.isArray(plan?.entries)) continue;
+    for (const entry of plan.entries) {
+      if (!Array.isArray(entry?.adjustments)) continue;
+      for (const change of entry.adjustments) {
+        if (!change || !validDate(change.from) || typeof change.activity !== "string") continue;
+        if (
+          change.action === "keep" ||
+          (change.action === "move" && validDate(change.to)) ||
+          (change.action === "swap" && typeof change.alternative === "string")
+        )
+          changes.push(change);
+      }
+    }
+  }
+  return changes;
+}
+
+export function weeklyRecap({ from, to }, { days, episodes }, adjustments) {
+  const start = [from, addDays(to, -6)].sort().at(-1);
+  const episodeIds = new Set(episodes.map(([id]) => id));
+  const dates = new Map();
+  for (let date = start; date <= to; date = addDays(date, 1))
+    dates.set(date, { date, day: null, episodes: [], adjustments: [] });
+  for (const day of days) {
+    const recap = dates.get(day.date);
+    if (recap && (day.status || day.poorSleep || day.entries.length || day.symptomFree === true))
+      recap.day = day;
+  }
+  for (const [id, episode] of episodes) {
+    const recap = dates.get(episodeWhen(episode).slice(0, 10));
+    if (recap) recap.episodes.push([id, episode]);
+  }
+  for (const change of adjustments) {
+    const recap = dates.get(change.from);
+    if (recap)
+      recap.adjustments.push({
+        ...change,
+        linked: isEpisodeId(change.episode) && episodeIds.has(change.episode),
+      });
+  }
+  return [...dates.values()];
 }
 
 function measure(days, episodes, S) {
