@@ -477,8 +477,18 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
     const box = await phone.locator(`#${id}`).boundingBox();
     assert.ok(box && box.x >= 0 && box.x + box.width <= 320, `${id} fits with enlarged text`);
   }
+  const shortcuts = phone.locator("#ep-sym-shortcuts");
+  if ((await shortcuts.getAttribute("open")) == null)
+    await shortcuts.locator("summary").press("Enter");
+  for (const button of await shortcuts.getByRole("button").all()) {
+    const box = await button.boundingBox();
+    assert.ok(
+      box && box.x >= 0 && box.x + box.width <= 320 && box.height >= 44,
+      "shortcut stays within the viewport at 200% text",
+    );
+  }
   assert.deepEqual(errors, []);
   console.log(
-    "Fictional week: three Today views, offline capture and linked shop move, recap and symptom-free observation, legacy finish, JSON Export and Restore, atomic move and Undo, keep, linked swap and Done",
+    "Fictional week: Today views, offline capture with combined shortcuts and linked shop move, recap and symptom-free correction, Export and Restore, legacy finish, atomic move and Undo, keep, linked swap and Done",
   );
 });
