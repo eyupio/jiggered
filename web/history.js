@@ -19,7 +19,7 @@ import {
   daysCsv,
   episodesCsv,
   activitiesCsv,
-  summary,
+  summariseRecords,
 } from "./model.js";
 
 import {
@@ -28,6 +28,10 @@ import {
   planAdjustments,
   weeklyRecap,
   HISTORY_RANGES,
+  appointmentCounts,
+  appointmentEpisodes,
+  appointmentRangeStart,
+  appointmentStart,
 } from "./history-model.js";
 import { chartMarkup, connectCharts } from "./history-charts.js";
 import { normaliseProfile } from "./profile.js";
@@ -65,7 +69,15 @@ export function init(ctx) {
     initialised = false,
     rangeToday = ctx.today(),
     chartWindow = savedText(saved.chartWindow),
-    currentData;
+    currentData,
+    summaryFrom,
+    summaryEpisodes = [];
+  const excluded = new Set(
+    (Array.isArray(saved.summary?.excluded) ? saved.summary.excluded : []).filter(
+      (id) => typeof id === "string" && /^(e-\d+|d-\d{4}-\d{2}-\d{2})$/.test(id),
+    ),
+  );
+  let selectionShown = PAGE;
   let restoredCharts = (Array.isArray(saved.charts) ? saved.charts : []).filter(
     (row) =>
       Array.isArray(row) &&
@@ -191,6 +203,19 @@ export function init(ctx) {
       ...(currentData?.episodes || []),
     ]);
   };
+  $("summary-choices").addEventListener("change", (event) => {
+    const choice = event.target.closest("[data-summary-record]");
+    if (!choice) return;
+    if (choice.checked) excluded.delete(choice.dataset.summaryRecord);
+    else excluded.add(choice.dataset.summaryRecord);
+    renderSharing();
+  });
+  $("summary-more").addEventListener("click", () => {
+    selectionShown += PAGE;
+    renderSharing();
+  });
+  $("sum-highlights").addEventListener("input", renderSharing);
+  $("sum-medication").addEventListener("change", renderSharing);
   $("history-filters").addEventListener("submit", (e) => e.preventDefault());
   // Typing in the search box waits for a short pause before the whole view is recomputed, so a word is one update
   // rather than one per letter. The count line says so meanwhile. Dates, selects and buttons still update at once.
@@ -255,8 +280,7 @@ export function init(ctx) {
   });
   for (const id of ["sum-focus", "sum-notes", "sum-activities"])
     $(id).addEventListener("change", () => {
-      render();
-      if (!$("summary-preview").hidden) updatePreview();
+      renderSharing();
     });
   for (const [name, id] of [
     ["notes", "sum-notes"],
@@ -330,6 +354,33 @@ export function init(ctx) {
     window.print();
   });
 
+  function renderSharing() {
+    const L = ctx.settings().locale;
+    const records = [
+      ...summaryEpisodes,
+      ...(currentData?.days || []).map((d) => ["d-" + d.date, d]),
+    ];
+    const chosen = records.reduce((n, [id]) => n + Number(!excluded.has(id)), 0);
+    setStable(
+      $("summary-choices"),
+      html`${records.slice(0, selectionShown).map(
+        ([id, item]) => html`<label class="toggle summary-choice">
+        <input type="checkbox" data-summary-record="${id}" />
+        <span>${id.startsWith("e-") ? html`${episodeSymptoms(item)} <span class="meta">· ${formatEpisodeTime(item, L)}</span>` : html`Day record <span class="meta">· ${fmtDay(item.date, L)}</span>`}</span>
+      </label>`,
+      )}`,
+    );
+    for (const choice of $("summary-choices").querySelectorAll("[data-summary-record]"))
+      choice.checked = !excluded.has(choice.dataset.summaryRecord);
+    $("summary-more").hidden = records.length <= selectionShown;
+    $("summary-selection-count").textContent = `${chosen} of ${records.length} records included`;
+    $("sum-print").disabled =
+      !currentData || !!currentData.error || (!chosen && !$("sum-highlights").value.trim());
+    $("sharing-counts").textContent =
+      `${plural(chosen, "selected record")} · private notes ${$("sum-notes").checked ? "included" : "omitted"} · medication ${$("sum-medication").checked ? "included" : "omitted"}.${records.length ? "" : " No matching records."}`;
+    if (!$("summary-preview").hidden) updatePreview();
+  }
+
   function renderSummary() {
     const S = ctx.settings(),
       L = S.locale;
@@ -340,14 +391,16 @@ export function init(ctx) {
       );
       return;
     }
-    const sm = summary(
-      selectedDocs(),
-      S,
-      { ...filters(), from: currentData.from, to: currentData.to },
-      ctx.today(),
+    const sm = summariseRecords(
+      currentData.days.filter((day) => !excluded.has("d-" + day.date)),
+      summaryEpisodes.filter(([id]) => !excluded.has(id)).map(([, episode]) => episode),
+      summaryFrom,
+      currentData.to,
     );
     const label = HISTORY_RANGES.find(([v]) => v === rangeMode)?.[1] || "Custom dates";
     const active = activeFilters();
+    const counts = appointmentCounts(sm);
+    const highlights = $("sum-highlights").value.trim();
     const list = (pairs) =>
       pairs.length ? pairs.map(([n, c]) => `${n} (${c})`).join(", ") : "none recorded";
     // "Most often" only means something for things that happened more than once.
@@ -365,6 +418,10 @@ export function init(ctx) {
       <p>${label}: ${fmtLongDay(sm.from, L)} to ${fmtLongDay(sm.to, L)}. Printed ${fmtLongDay(ctx.today(), L)}.</p>
       ${active.length ? html`<p><b>Filters:</b> ${active.join(" · ")}. Check-in filters apply to days; symptom and ongoing filters apply to episodes.</p>` : ""}
       ${focus() && $("sum-focus").checked ? html`<p><b>What I'm tracking:</b> ${focus()}</p>` : ""}
+      ${highlights ? html`<h2>What I want to discuss</h2><p class="summary-highlight">${highlights}</p>` : ""}
+      <h2>Recorded symptom days</h2>
+      <p>${plural(counts.observed, "day")} with an Episode time recorded · ${plural(counts.symptomFree, "day")} marked symptom-free · ${plural(counts.unknown, "day")} without a symptom observation.</p>
+      <p>Episodes that overlap the period count once, including ones that began earlier. Only dates with a recorded start, capture or end in the period count as observed. Dates in between remain unknown unless separately recorded.</p>
       <h2>Check-ins</h2>
       <p>${plural(sm.days.filter((d) => d.status).length, "day")} with a check-in: ${sm.green} green, ${sm.amber} amber, ${sm.red} red.
         ${sm.avgUsed === null ? "" : `On the ${plural(sm.activityDays, "day")} with activities, the average net ${words().plural} were ${sm.avgUsed} (activities minus recovery; days with only a check-in are not counted).`}
@@ -375,8 +432,8 @@ export function init(ctx) {
           ? html`
         <p>${oftenLine(sm.topSymptoms, "Most often noticed:", "Each noticed once:")}</p>
         <p>${oftenLine(sm.topTriggers, "Most often in the day or two before:", "Each recorded once in the day or two before:")}</p>
-        <table><thead><tr><th>Time</th><th>What was noticed</th><th>How it came on</th><th>Approximate duration</th><th>Ended (local)</th><th>Before</th><th>Notes</th></tr></thead><tbody>
-        ${sm.episodes.map((e) => html`<tr><td data-label="Time">${formatEpisodeTime(e, L)}</td><td data-label="What was noticed">${episodeSymptoms(e)}${e.changeFromUsual && e.symptoms.length ? " · Change from usual" : ""}</td><td data-label="How it came on">${e.onset || ""}</td><td data-label="Approximate duration">${e.duration || ""}</td><td data-label="Ended (local)">${e.endedAt ? fmtWhen(e.endedAt, L) : "Not recorded"}</td><td data-label="Before">${(e.before || []).join(", ")}</td><td data-label="Notes">${$("sum-notes").checked ? e.notes || "" : "Omitted"}</td></tr>`)}
+        <table><thead><tr><th>Time</th><th>What was noticed</th><th>Onset</th><th>Duration</th><th>Ended</th><th>Before</th></tr></thead><tbody>
+        ${sm.episodes.map((e) => html`<tr><td data-label="Time">${formatEpisodeTime(e, L)}${appointmentStart(e) < sm.from ? html`<p>${e.when ? "Started" : "Captured"} before this period</p>` : ""}</td><td data-label="What was noticed">${episodeSymptoms(e)}${e.changeFromUsual && e.symptoms.length ? " · Change from usual" : ""}${e.episodeImpact ? html`<p><b>Impact:</b> ${e.episodeImpact}</p>` : ""}${$("sum-notes").checked && e.notes ? html`<p><b>Notes:</b> ${e.notes}</p>` : ""}${$("sum-medication").checked && e.medicationTaken ? html`<p><b>Medication:</b> ${e.medicationTaken}</p>` : ""}</td><td data-label="How it came on">${e.onset || ""}</td><td data-label="Approximate duration">${e.duration || ""}</td><td data-label="Ended (local)">${e.endedAt ? fmtWhen(e.endedAt, L) : "Not recorded"}</td><td data-label="Before">${(e.before || []).join(", ")}</td></tr>`)}
         </tbody></table>`
           : html`<p>None logged in this period.</p>`
       }
@@ -444,6 +501,13 @@ export function init(ctx) {
     restoredSymptom = "";
     const data = historyInsights(docs, S, today, filters(), records);
     currentData = data;
+    summaryFrom =
+      !data.error && rangeMode === "all"
+        ? appointmentRangeStart(records.episodes, data.from)
+        : data.from;
+    summaryEpisodes = data.error
+      ? []
+      : appointmentEpisodes(records.episodes, filters(), summaryFrom, data.to);
     const days = data.days || [],
       eps = data.episodes || [];
     const active = [...activeFilters(), ...(rangeMode === "custom" ? ["custom dates"] : [])];
@@ -472,20 +536,18 @@ export function init(ctx) {
             ? !eps.length
             : id === "csv-activities"
               ? !days.some((d) => d.entries.length)
-              : !days.length && !eps.length);
+              : !days.length && !summaryEpisodes.length);
     // A disabled button that does not say why reads as broken.
     $("history-prepare-why").textContent = data.error
       ? "Fix the dates first."
-      : !days.length && !eps.length
+      : !days.length && !summaryEpisodes.length
         ? active.length
           ? "Nothing matches these filters yet."
           : "Nothing to summarise yet. Log a check-in first."
         : "";
-    $("sharing-counts").textContent =
-      `${plural(days.length, "day")} · ${plural(eps.length, "episode")} · private notes ${$("sum-notes").checked ? "included" : "omitted"}. ${!days.length && !eps.length ? "No matching records: clear search and filters or change the period above." : "Empty record types cannot be exported."}`;
     $("summary-period").textContent =
       data.error ||
-      `${fmtDay(data.from, L)} – ${fmtDay(data.to, L)} · ${plural(days.length, "day")} · ${plural(eps.length, "episode")}${active.length ? " · filters active" : ""}`;
+      `${fmtDay(summaryFrom, L)} – ${fmtDay(data.to, L)} · ${plural(days.length, "day")} · ${plural(summaryEpisodes.length, "episode")}${active.length ? " · filters active" : ""}`;
     $("history-record-count").textContent =
       `${plural(days.length, "day")} · ${plural(eps.length, "episode")}`;
     $("history-explore").hidden = !!data.error;
@@ -617,7 +679,7 @@ export function init(ctx) {
     $("nodays").textContent = records.days.length
       ? "No days match this period and filters. Try a wider period or clear search and filters."
       : "Your days appear here after a check-in or activity.";
-    if (!$("summary-preview").hidden) updatePreview();
+    renderSharing();
   }
 
   function renderRecap(data, records, locale) {
@@ -700,6 +762,7 @@ export function init(ctx) {
         activities: $("sum-activities").checked,
         notes: $("sum-notes").checked,
         focus: $("sum-focus").checked,
+        excluded: [...excluded],
         preview: !$("summary-preview").hidden,
       },
     }),

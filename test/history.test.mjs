@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  appointmentCounts,
+  appointmentEpisodes,
+  appointmentRangeStart,
   historyRange,
   historyInsights,
   validDate,
@@ -25,6 +28,75 @@ const episode = (when, symptoms = [], before = []) => ({
   symptoms,
   before,
   duration: "Under 15 min",
+});
+
+test("appointment summaries include overlapping episodes without inventing dates", () => {
+  const episodes = [
+    ["e-1", { when: "2026-11-16T09:00", duration: "Still going", symptoms: ["Light"] }],
+    ["e-2", { when: "2026-11-15T09:00", endedAt: "2026-11-18T10:00", symptoms: ["Light"] }],
+    ["e-3", { when: "2026-11-15T09:00", duration: "Over a day", symptoms: ["Light"] }],
+    ["e-4", { when: "2026-11-19T09:00", duration: "Still going", symptoms: ["Light"] }],
+    ["e-5", { when: "2026-11-15T09:00", endedAt: "2026-11-17T23:59", symptoms: ["Light"] }],
+    ["e-6", { when: "2026-11-15T09:00", endedAt: "2026-11-19T10:00", symptoms: ["Speech"] }],
+  ];
+  const from = "2026-11-18";
+  const to = from;
+  const selected = appointmentEpisodes(episodes, { symptom: "Light" }, from, to);
+  assert.deepEqual(
+    selected.map(([id]) => id),
+    ["e-1", "e-2"],
+  );
+  assert.deepEqual(
+    appointmentEpisodes(episodes, { ongoing: true, symptom: "Light" }, from, to).map(([id]) => id),
+    ["e-1"],
+  );
+  assert.deepEqual(appointmentCounts({ from, to, days: [], episodes: [selected[0][1]] }), {
+    observed: 0,
+    symptomFree: 0,
+    unknown: 1,
+  });
+});
+
+test("the all-time appointment period includes onset before capture without moving the History range", () => {
+  const record = {
+    ...episode("2026-11-15T09:00", ["Light"]),
+    capturedLocal: "2026-11-17T11:00",
+    endedAt: "2026-11-18T14:00",
+  };
+  const docs = { "e-1": record };
+  const to = "2026-11-18";
+  const history = historyInsights(docs, DEFAULTS, to);
+  assert.equal(history.from, "2026-11-17");
+  assert.deepEqual(
+    history.episodes.map(([id]) => id),
+    ["e-1"],
+  );
+  const from = appointmentRangeStart(history.episodes, history.from);
+  assert.equal(from, "2026-11-15");
+  assert.deepEqual(appointmentCounts({ from, to, days: [], episodes: [record] }), {
+    observed: 3,
+    symptomFree: 0,
+    unknown: 1,
+  });
+});
+
+test("appointment summary counts observed dates without filling gaps between observations", () => {
+  assert.deepEqual(
+    appointmentCounts({
+      from: "2026-11-15",
+      to: "2026-11-21",
+      days: [{ date: "2026-11-19", symptomFree: true }, { date: "2026-11-20" }],
+      episodes: [
+        {
+          when: "2026-11-16T09:00",
+          capturedLocal: "2026-11-17T11:00",
+          endedAt: "2026-11-18T14:00",
+          recoveredAt: "2026-11-20T12:00",
+        },
+      ],
+    }),
+    { observed: 3, symptomFree: 1, unknown: 3 },
+  );
 });
 
 test("history keeps unlogged gaps, recovery below zero and stamped historical allowances", () => {

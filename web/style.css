@@ -1062,6 +1062,10 @@ ul.audit li {
 #print-view {
   display: none;
 }
+@page {
+  size: A4;
+  margin: 14mm;
+}
 @media print {
   body.printing {
     background: #fff;
@@ -1099,6 +1103,7 @@ ul.audit li {
   }
   #print-view th,
   #print-view td {
+    overflow-wrap: anywhere;
     border-bottom: 1px solid #bbb;
     padding: 3pt 5pt;
     text-align: left;

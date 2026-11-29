@@ -36,6 +36,52 @@ export const validDate = (key) => {
   }
   return ok;
 };
+export function appointmentStart(episode) {
+  const onset = episode.when?.slice(0, 10);
+  return validDate(onset) ? onset : episodeWhen(episode).slice(0, 10);
+}
+
+export function appointmentEpisodes(episodes, filters, from, to) {
+  const matching = selectHistoryFrom([], episodes, { ...filters, from: "", to: "" }).episodes;
+  return matching.filter(([, episode]) => {
+    const start = appointmentStart(episode);
+    const capture = episode.capturedLocal?.slice(0, 10);
+    const end = episode.endedAt?.slice(0, 10);
+    const inPeriod = (date) => validDate(date) && date >= from && date <= to;
+    if ([start, capture, end].some(inPeriod)) return true;
+    if (!validDate(start) || start > to) return false;
+    if (validDate(end)) return end >= from;
+    return episode.duration === "Still going" && !episode.endedAt;
+  });
+}
+
+function appointmentDates(episode) {
+  return [episode.when, episode.capturedLocal, episode.endedAt]
+    .map((time) => time?.slice(0, 10))
+    .filter(validDate);
+}
+
+export function appointmentRangeStart(episodes, from) {
+  for (const [, episode] of episodes)
+    for (const date of appointmentDates(episode)) if (date < from) from = date;
+  return from;
+}
+
+export function appointmentCounts({ from, to, days, episodes }) {
+  const observed = new Set();
+  for (const episode of episodes)
+    for (const date of appointmentDates(episode))
+      if (date >= from && date <= to) observed.add(date);
+  const symptomFree = new Set(
+    days.filter((day) => day.symptomFree === true).map((day) => day.date),
+  );
+  return {
+    observed: observed.size,
+    symptomFree: symptomFree.size,
+    unknown: ordinal(to) - ordinal(from) + 1 - new Set([...observed, ...symptomFree]).size,
+  };
+}
+
 const round = (n) => Math.round(n * 10) / 10;
 const average = (values) =>
   values.length ? round(values.reduce((s, n) => s + n, 0) / values.length) : null;

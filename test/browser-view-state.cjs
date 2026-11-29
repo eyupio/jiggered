@@ -161,6 +161,8 @@ runBrowser({ name: "view-state", startServer: false }, async (harness) => {
       symptoms: ["Headache"],
       before: [],
       notes: "Private note for clinician",
+      medicationTaken: "Fictional medicine",
+      episodeImpact: "Could not finish the food shop",
       duration: "10 minutes",
       onset: "Gradual",
     },
@@ -283,6 +285,49 @@ runBrowser({ name: "view-state", startServer: false }, async (harness) => {
     "explicit note choice is sticky",
   );
   await page.locator("#sum-notes").uncheck();
+  const summaryPreview = page.locator("#summary-preview");
+  assert.doesNotMatch(
+    await summaryPreview.textContent(),
+    /Private note for clinician|Fictional medicine/,
+  );
+  assert.match(await summaryPreview.textContent(), /Could not finish the food shop/);
+  await page.locator("#sum-medication").check();
+  assert.match(await summaryPreview.textContent(), /Fictional medicine/);
+  await page.locator("#sum-medication").uncheck();
+  await page.locator("#sum-highlights").fill("Ask about changes over the week");
+  await page.locator("#summary-records summary").click();
+  const episodeChoice = page.locator('[data-summary-record="e-900"]');
+  await episodeChoice.uncheck();
+  assert.match(await summaryPreview.textContent(), /Episodes \(0\)/);
+  assert.doesNotMatch(await summaryPreview.textContent(), /Could not finish the food shop/);
+  await reload();
+  assert.equal(
+    await episodeChoice.isChecked(),
+    false,
+    "excluded records remain excluded after reload",
+  );
+  if ((await page.locator("#summary-records").getAttribute("open")) == null)
+    await page.locator("#summary-records summary").click();
+  await episodeChoice.check();
+  await page.locator("#sum-highlights").fill("Ask about changes over the week");
+  await page.evaluate(() => {
+    window.print = () => {
+      window.appointmentPrint = document.querySelector("#print-view").innerHTML;
+    };
+  });
+  await page.locator("#sum-print").click();
+  const printed = await page.evaluate(() => window.appointmentPrint);
+  assert.equal(printed, await summaryPreview.innerHTML());
+  assert.match(printed, /Ask about changes over the week/);
+  assert.doesNotMatch(printed, /Private note for clinician|Fictional medicine/);
+  const pdf = await page.pdf({ preferCSSPageSize: true });
+  assert.match(
+    pdf.toString("latin1"),
+    /MediaBox \[0 0 59[45](?:\.\d+)? 84[12](?:\.\d+)?\]/,
+    "A4 page size",
+  );
+  if (process.env.JIGGERED_SUMMARY_PDF) fs.writeFileSync(process.env.JIGGERED_SUMMARY_PDF, pdf);
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await page.locator("#history-filter-panel summary").click();
   await page.locator("#hist-from").fill(dayAt(1));
   await page.locator("#hist-to").fill(today);
@@ -360,7 +405,7 @@ runBrowser({ name: "view-state", startServer: false }, async (harness) => {
   await page.locator("#history-range").selectOption("90");
   await page.locator("#history-records summary").click();
   await page.locator("#history-explore > summary").click();
-  await page.locator("#history-share summary").click();
+  await page.locator("#history-share > summary").click();
   await page.locator("#more-days").click();
   await page.locator("#more-eps").click();
   await page.locator("[data-matrix-mode]").selectOption("episodes");
