@@ -203,3 +203,18 @@
   padding: 0;
   list-style: none;
 }
+
+.summary-choices {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.summary-choice {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+.summary-highlight {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

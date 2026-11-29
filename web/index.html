@@ -883,8 +883,24 @@
           </summary>
           <div class="history-section-body">
             <p class="meta" id="summary-period"></p>
+            <details class="hint" id="summary-records">
+              <summary>Choose records for the summary</summary>
+              <p class="meta" id="summary-selection-count" role="status"></p>
+              <div class="summary-choices" id="summary-choices"></div>
+              <button type="button" class="secondary" id="summary-more" hidden>
+                Show more records
+              </button>
+            </details>
+            <label class="field"
+              >What I want to discuss (optional)
+              <textarea id="sum-highlights" rows="2" maxlength="2000"></textarea>
+            </label>
             <label class="toggle"
               ><input type="checkbox" id="sum-notes" /> Include private episode notes</label
+            >
+            <label class="toggle"
+              ><input type="checkbox" id="sum-medication" /> Include medication in this
+              summary</label
             >
             <p class="meta" id="sharing-counts" role="status"></p>
             <label class="toggle"
@@ -918,10 +934,11 @@
               <button class="primary" id="sum-print">Print or save as PDF</button>
             </div>
             <p class="hint">
-              The summary and CSV files use the period and filters above. Private episode notes are
-              included only when selected above. In the activities file a positive cost is energy
-              spent, a negative cost is energy recovered, and zero only records the activity; the
-              days file spells each one out as "spent" or "recovered".
+              The period and filters apply to the summary and CSV files. The record choices above
+              apply to the summary. Private episode notes are included only when selected above. In
+              the activities file a positive cost is energy spent, a negative cost is energy
+              recovered, and zero only records the activity; the days file spells each one out as
+              "spent" or "recovered".
             </p>
             <div class="row">
               <button class="secondary" id="csv-days">Days as CSV</button

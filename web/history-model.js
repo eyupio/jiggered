@@ -36,6 +36,25 @@ export const validDate = (key) => {
   }
   return ok;
 };
+export function appointmentCounts({ from, to, days, episodes }) {
+  const inPeriod = (date) => validDate(date) && date >= from && date <= to;
+  const observed = new Set();
+  for (const episode of episodes) {
+    for (const time of [episode.when, episode.capturedLocal, episode.endedAt]) {
+      const date = time?.slice(0, 10);
+      if (inPeriod(date)) observed.add(date);
+    }
+  }
+  const symptomFree = new Set(
+    days.filter((day) => day.symptomFree === true).map((day) => day.date),
+  );
+  return {
+    observed: observed.size,
+    symptomFree: symptomFree.size,
+    unknown: ordinal(to) - ordinal(from) + 1 - new Set([...observed, ...symptomFree]).size,
+  };
+}
+
 const round = (n) => Math.round(n * 10) / 10;
 const average = (values) =>
   values.length ? round(values.reduce((s, n) => s + n, 0) / values.length) : null;
