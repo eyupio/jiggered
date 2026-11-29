@@ -109,6 +109,7 @@ self.addEventListener("fetch", (e) => {
       "/login",
       "/register",
       "/welcome",
+      "/demo",
       "/pricing",
       "/privacy",
       "/terms",

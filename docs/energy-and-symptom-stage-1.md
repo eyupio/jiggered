@@ -17,7 +17,7 @@ The Plan keyboard move issues two writes, adding to the destination and then rem
 
 ## Reproduce the fictional week
 
-`test/fixtures/energy-and-symptom-week.json` contains fixed dates, a Europe/London clock, a `baseline` shaped like an Account JSON Export and an `expected` scenario for the later stages. The browser test restores the baseline into a disposable server, walks both Account states, then uses the existing calendar keyboard action to move the shop. The fixture can be loaded from a clean checkout with the standard Contributor setup.
+`web/fictional-week.json` contains fixed dates, a Europe/London clock, a `baseline` shaped like an Account JSON Export and an `expected` scenario for the later stages. The browser test restores the baseline into a disposable server, walks both Account states, then uses the existing calendar keyboard action to move the shop. The fixture can be loaded from a clean checkout with the standard Contributor setup.
 
 ```sh
 npm ci --prefix test
@@ -28,7 +28,7 @@ node test/browser-fictional-week.cjs
 For a manual walkthrough, extract the existing record map and load it through **Account → Data → Restore** on a disposable Account. Choose **Replace matching records** so the fixture’s settings replace the automatically seeded ones. Use the fixture clock in automated runs. In an ordinary browser use History’s date fields and the relevant dates in Plan to see the November records.
 
 ```sh
-node -p 'JSON.stringify(require("./test/fixtures/energy-and-symptom-week.json").baseline)' > /tmp/jiggered-fictional-week.json
+node -p 'JSON.stringify(require("./web/fictional-week.json").baseline)' > /tmp/jiggered-fictional-week.json
 ```
 
 | Fictional fact                                                                 | Baseline representation                                                                                                                                         | Expected next outcome                                                                                                                  |
@@ -83,7 +83,7 @@ docs/energy-and-symptom-handoff.md in full. If PR #199 is still open, read it
 from its head branch docs/energy-and-symptom-handoff. Read AGENTS.md,
 CONTRIBUTING.md, GLOSSARY.md, and the relevant ADRs. Check open and merged PRs
 before editing. Read docs/energy-and-symptom-stage-1.md and reuse
-test/fixtures/energy-and-symptom-week.json plus test/browser-fictional-week.cjs
+web/fictional-week.json plus test/browser-fictional-week.cjs
 from the Stage 1 PR. Resume an existing Stage 2 branch if there is one.
 Use the reviewed Stage 1 changes as your prerequisite and record their commit.
 

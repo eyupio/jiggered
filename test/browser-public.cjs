@@ -45,7 +45,7 @@ process.on("exit", () => server.kill());
     const routes = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
       (match) => new URL(match[1]).pathname,
     );
-    assert.equal(routes.length, 16);
+    assert.equal(routes.length, 17);
     browser = await chromium.launch({
       headless: true,
       ...(process.env.JIGGERED_BROWSER_PATH
@@ -83,17 +83,17 @@ process.on("exit", () => server.kill());
             false,
             `${route} overflows at ${width}px`,
           );
-          assert.ok(
-            (await page.locator("main").innerText()).length > 700,
-            route + " lacks useful initial content",
-          );
+          const text = await page.locator("main").innerText();
+          if (route === "/demo") assert.match(text, /Adapt a busy day.*Explore the symptom diary/s);
+          else assert.ok(text.length > 700, route + " lacks useful initial content");
           assert.ok(await page.locator(".public-nav").isVisible(), "mobile navigation hidden");
           for (const href of await page
             .locator("a[href]")
             .evaluateAll((links) => links.map((link) => link.getAttribute("href")))) {
             if (href.startsWith("/"))
               assert.ok(
-                routes.includes(href) || ["/login", "/register"].includes(href),
+                routes.includes(href) ||
+                  ["/login", "/register", "/demo?view=plan", "/demo?view=diary"].includes(href),
                 "unknown internal link: " + href,
               );
           }

@@ -315,7 +315,7 @@ func TestSignedInVisitorsAreOfferedTheAppOnPublicPages(t *testing.T) {
 	if !strings.Contains(string(anonPricing), `href="/login"`) || strings.Contains(string(anonPricing), "Open Jiggered") {
 		t.Fatal("a signed-out visitor should see Log in, not Open Jiggered")
 	}
-	for _, path := range []string{"/welcome", "/pricing", "/guides/spoon-theory", "/privacy"} {
+	for _, path := range []string{"/welcome", "/pricing", "/guides/spoon-theory", "/privacy", "/demo"} {
 		_, body := admin.req("GET", path, nil)
 		page := string(body)
 		if !strings.Contains(page, "Open Jiggered") || !strings.Contains(page, "data-signed-in") {
@@ -328,6 +328,36 @@ func TestSignedInVisitorsAreOfferedTheAppOnPublicPages(t *testing.T) {
 	resp, _ := admin.req("GET", "/nope", nil, "Accept", "text/html")
 	if resp.StatusCode != 404 {
 		t.Errorf("the not-found page for a signed-in person: %d", resp.StatusCode)
+	}
+}
+
+func TestDemoAssetsDoNotOpenPrivateAppRoutes(t *testing.T) {
+	e := newTestServer(t)
+	anon := e.newClient()
+	resp, body := anon.req("GET", "/demo?view=plan", nil)
+	loader := regexp.MustCompile(`src="(/v/[^/]+/)demo.js"`).FindStringSubmatch(string(body))
+	if resp.StatusCode != 200 || len(loader) != 2 {
+		t.Fatal("signed-out demo is unavailable or has no versioned loader")
+	}
+	if !strings.Contains(string(body), "Registration is closed on this instance") {
+		t.Fatal("the demo should explain how to join when registration is closed")
+	}
+	if _, err := e.s.db.Exec(`UPDATE instance_settings SET value=json_set(value,'$.accounts.registration',json('true'),'$.email.enabled',json('true')) WHERE key='remote_services'`); err != nil {
+		t.Fatal(err)
+	}
+	_, open := anon.req("GET", "/demo?view=diary", nil)
+	if !strings.Contains(string(open), `href="/register"`) || !strings.Contains(string(open), "Your log starts empty") {
+		t.Fatal("the demo should link to registration when available")
+	}
+	for _, asset := range publicDemoAssets {
+		if code := anon.do("GET", loader[1]+strings.TrimPrefix(asset, "/"), nil); code != 200 {
+			t.Errorf("demo asset %s returned %d", asset, code)
+		}
+	}
+	for _, asset := range []string{"app.js", "sync.js", "device.js", "admin.js"} {
+		if code := anon.do("GET", loader[1]+asset, nil); code != 303 {
+			t.Errorf("private asset %s returned %d", asset, code)
+		}
 	}
 }
 
