@@ -350,6 +350,12 @@ func TestServiceWorkerCachesEveryFileTheAppNeeds(t *testing.T) {
 	entries, _ := fs.ReadDir(webFS, "web")
 	for _, en := range entries {
 		name := en.Name()
+		if name == "demo.js" || name == "fictional-week.json" {
+			if listed["/"+name] {
+				t.Errorf("public demo asset /%s should stay out of the app shell cache", name)
+			}
+			continue
+		}
 		app := strings.HasSuffix(name, ".js") && name != "sw.js" && name != "login.js"
 		if app || name == "style.css" || name == "manifest.webmanifest" || name == "icon.svg" {
 			if !listed["/"+name] {
