@@ -9,6 +9,7 @@ import {
   episodeSymptoms,
 } from "./util.js";
 import { PICKER, usage, favourites, matches } from "./picker.js";
+import { episodePreferences, normaliseProfile } from "./profile.js";
 import {
   ONSET,
   DURATIONS,
@@ -97,6 +98,7 @@ function defaultDuration(when, now = new Date()) {
 export function init(ctx) {
   const saved = ctx.ui?.get("episode") || {};
   const find = { sym: { q: "", all: false, group: "" }, trig: { q: "", all: false, group: "" } }; // search text, "show all" and chosen group per long list
+  let startingTime = "";
   let durChosen = false; // the person picked a duration themselves, so a changed start time no longer re-defaults it
   let editing = null,
     dirty = false,
@@ -118,6 +120,14 @@ export function init(ctx) {
   const slot = () => (editing ? `episode-edit:${editing}` : "episode-new");
   const picked = (name) =>
     [...form.querySelectorAll(`input[name=${name}]:checked`)].map((i) => i.value);
+  const extraFields = {
+    headache: "ep-headache",
+    medicationTaken: "ep-medication",
+    episodeImpact: "ep-impact",
+    recoveredAt: "ep-recovered",
+    recoveryNote: "ep-recovery",
+  };
+  const timingOptional = () => Boolean(original.capturedLocal || $("ep-change").checked);
   const body = () => ({
     when: $("ep-when").value,
     symptoms: picked("sym"),
@@ -126,7 +136,14 @@ export function init(ctx) {
     endedAt: $("ep-ended").value,
     before: picked("trig"),
     notes: $("ep-notes").value,
-    ...(original.capturedLocal ? { changeFromUsual: $("ep-change").checked } : {}),
+    ...Object.fromEntries(
+      Object.entries(extraFields)
+        .map(([key, id]) => [key, $(id).value.trim()])
+        .filter(([key, value]) => value || Object.hasOwn(original, key)),
+    ),
+    ...(timingOptional() || Object.hasOwn(original, "changeFromUsual")
+      ? { changeFromUsual: $("ep-change").checked }
+      : {}),
   });
   const remember = () => {
     if (dirty) drafts?.put(slot(), { body: body(), original, submitted });
@@ -219,6 +236,7 @@ export function init(ctx) {
         fs,
         ft,
         editing,
+        timingOptional(),
         ep?.symptoms,
         ep?.before,
       ]);
@@ -248,7 +266,7 @@ export function init(ctx) {
     const current = $("ep-dur").value;
     setHTML(
       $("ep-dur"),
-      html`<option value=""${original.capturedLocal ? "" : " disabled"}>${original.capturedLocal ? "Not recorded" : "Choose how long it lasted"}</option>${[...new Set([...DURATIONS, ...(ep?.duration ? [ep.duration] : [])])].map((d) => html`<option>${d}</option>`)}`,
+      html`<option value=""${timingOptional() ? "" : " disabled"}>${timingOptional() ? "Not recorded" : "Choose how long it lasted"}</option>${[...new Set([...DURATIONS, ...(ep?.duration ? [ep.duration] : [])])].map((d) => html`<option>${d}</option>`)}`,
     );
     $("ep-dur").value = current;
   }
@@ -256,18 +274,22 @@ export function init(ctx) {
     $("ep-shortcut-status").textContent = "";
     const ep = readableEpisode(value);
     chipsKey = "";
-    build(ep);
-    $("ep-when").value = ep.when || (original.capturedLocal ? "" : nowLocal());
     $("ep-change").checked = ep.changeFromUsual === true;
+    build(ep);
+    startingTime = editing ? "" : nowLocal();
+    $("ep-when").value = ep.when || (timingOptional() ? "" : startingTime);
     for (const name of ["sym", "onset", "trig"]) {
       const values = name === "sym" ? ep.symptoms : name === "trig" ? ep.before : [ep.onset];
       form.querySelectorAll(`input[name=${name}]`).forEach((i) => {
         i.checked = values.includes(i.value);
       });
     }
-    $("ep-dur").value = ep.duration || (editing ? "" : defaultDuration($("ep-when").value));
+    $("ep-dur").value =
+      ep.duration || (editing || timingOptional() ? "" : defaultDuration($("ep-when").value));
     $("ep-ended").value = ep.endedAt || "";
     $("ep-notes").value = ep.notes;
+    for (const [key, id] of Object.entries(extraFields)) $(id).value = ep[key] || "";
+    $("ep-extra").open = Object.keys(extraFields).some((key) => ep[key]);
     narrow("sym");
     narrow("trig");
   }
@@ -396,6 +418,12 @@ export function init(ctx) {
     }
   });
   $("ep-dur").addEventListener("change", () => durProblem(""));
+  $("ep-change").addEventListener("input", () => {
+    if (editing || !$("ep-change").checked) return;
+    // A starting time supplied by the form is not an observation of a change from usual.
+    if ($("ep-when").value === startingTime) $("ep-when").value = "";
+    if (!durChosen) $("ep-dur").value = "";
+  });
   form.addEventListener("change", (e) => {
     if (e.target.name === "sym" || e.target.name === "trig") narrow(e.target.name);
   });
@@ -493,11 +521,17 @@ export function init(ctx) {
     if (!editing && !dirty)
       return note("Nothing to save yet. Tick what you noticed or add a note.");
     const value = body();
-    if (!editing && !value.symptoms.length && !value.notes.trim())
+    if (
+      !editing &&
+      !value.symptoms.length &&
+      !value.notes.trim() &&
+      !value.changeFromUsual &&
+      !Object.keys(extraFields).some((key) => value[key])
+    )
       return note(
         "Tick at least one symptom or write a note, so this episode means something later.",
       );
-    if (!value.duration && !original.capturedLocal) {
+    if (!value.duration && !timingOptional()) {
       note("Choose how long it lasted, or Still going if it hasn't stopped.");
       durProblem("Choose how long it lasted, or Still going.");
       $("ep-dur").focus();
@@ -523,6 +557,13 @@ export function init(ctx) {
       value.endZone = "";
       value.endOffset = null;
     }
+    if (value.recoveredAt && value.recoveredAt !== original.recoveredAt) {
+      value.recoveryOffset = -new Date(value.recoveredAt).getTimezoneOffset();
+      value.recoveryZone = zone;
+    } else if (original.recoveredAt && !value.recoveredAt) {
+      value.recoveryOffset = null;
+      value.recoveryZone = "";
+    }
     let id = editing;
     const patch = editing
       ? Object.fromEntries(
@@ -544,7 +585,11 @@ export function init(ctx) {
         original,
         before: Object.fromEntries(Object.keys(patch).map((k) => [k, original[k]])),
       });
-    else ({ id, ticket } = createEpisode(ctx, value));
+    else {
+      const now = new Date();
+      if (!value.when) value.capturedLocal = nowLocal(now);
+      ({ id, ticket } = createEpisode(ctx, value, now));
+    }
     submitted = { id, n: ticket.n };
     remember();
     render();
@@ -553,22 +598,42 @@ export function init(ctx) {
   function renderEnd() {
     $("ep-ended-row").hidden = !$("ep-dur").value || $("ep-dur").value === "Still going";
   }
+  let pinsKey;
+  function renderShortcuts() {
+    const { templates, pins } = episodePreferences(
+      normaliseProfile(ctx.store.view("settings")?.profile),
+    );
+    $("ep-shortcuts-migraine").hidden = templates === "fnd" || templates === "none";
+    $("ep-shortcuts-fnd").hidden = templates === "migraine" || templates === "none";
+    $("ep-shortcuts-personal").hidden = !pins.length;
+    const key = JSON.stringify(pins);
+    if (key === pinsKey) return;
+    pinsKey = key;
+    setHTML(
+      $("ep-shortcuts-pinned"),
+      html`${pins.map((phrase) => html`<button class="secondary" type="button" data-add-symptom="${phrase}">${phrase}</button>`)}`,
+    );
+  }
   function render() {
+    renderShortcuts();
     build(editing ? original : null);
     renderEnd();
     const quick = Boolean(original.capturedLocal);
-    $("ep-when").required = !quick;
-    $("ep-when-label").textContent = quick ? "About when it started (optional)" : "When it started";
-    $("ep-dur-label").textContent = quick
+    const optional = timingOptional();
+    $("ep-when").required = !optional;
+    $("ep-when-label").textContent = optional
+      ? "About when it started (optional)"
+      : "When it started";
+    $("ep-dur-label").textContent = optional
       ? "How long it lasted (optional)"
       : "How long it lasted (required)";
-    $("ep-change-row").hidden = !quick;
     $("ep-captured").hidden = !quick;
     $("ep-captured").textContent = quick
       ? `Captured ${fmtWhen(original.capturedLocal, ctx.settings().locale)}`
       : "";
     $("ep-when").max = !editing || !Number.isFinite(original.whenOffset) ? nowLocal() : "";
     $("ep-ended").max = !editing || !Number.isFinite(original.endOffset) ? nowLocal() : "";
+    $("ep-recovered").max = !editing || !Number.isFinite(original.recoveryOffset) ? nowLocal() : "";
     // The page heading already says "Log a symptom episode"; this one only appears to say it is an edit.
     $("ep-title").textContent = quick
       ? "Add capture details"
@@ -621,7 +686,8 @@ export function init(ctx) {
     recover: (id, value) => edit(id, value),
     show() {
       if (!editing && !dirty) {
-        $("ep-when").value = nowLocal();
+        startingTime = nowLocal();
+        $("ep-when").value = startingTime;
         if (!durChosen) $("ep-dur").value = defaultDuration($("ep-when").value);
       }
       render();

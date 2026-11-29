@@ -250,6 +250,13 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   await loaded(phone);
   await handset.clock.setFixedTime(new Date(expected.changeFromUsual.capturedAt));
   await chooseTodayView(phone, "both");
+  await phone.locator("#t-account").tap();
+  await phone.locator("#account-tab-profile").tap();
+  await phone.locator("#profile-form").getByText("Symptom shortcuts", { exact: true }).tap();
+  await phone.locator("#profile-episode-pins").fill("Words felt jumbled");
+  await phone.locator("#profile-save").tap();
+  await phone.locator("#profile-msg").filter({ hasText: "Saved." }).waitFor();
+  await phone.locator("#t-today").tap();
   const captureButton = phone.locator("#capture-now");
   const target = await captureButton.boundingBox();
   assert.ok(target && target.height >= 44 && target.y + target.height <= 844);
@@ -285,6 +292,11 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   await phone.getByRole("button", { name: "Add walking change", exact: true }).tap();
   await phone.getByRole("button", { name: "Add walking change", exact: true }).tap();
   assert.match(await phone.locator("#ep-shortcut-status").textContent(), /already selected/);
+  await phone.getByRole("button", { name: "Words felt jumbled", exact: true }).tap();
+  await phone.locator("#ep-extra summary").tap();
+  await phone.locator("#ep-headache").selectOption("no");
+  await phone.locator("#ep-medication").fill("Fictional medicine");
+  await phone.locator("#ep-impact").fill("Left the shop early");
   await harness.screenshot(phone, "stage5-combined-shortcuts-phone.png");
   await phone.locator("#ep-save").tap();
   await phone.locator("#eptoast").filter({ hasText: "queued on this device" }).waitFor();
@@ -294,7 +306,14 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   const withoutOnset = (await exportAccount(phone))[captureId];
   assert.equal(withoutOnset.when, "");
   assert.equal(withoutOnset.changeFromUsual, true);
-  assert.deepEqual(withoutOnset.symptoms.toSorted(), ["Light sensitivity", "Walking changed"]);
+  assert.deepEqual(withoutOnset.symptoms.toSorted(), [
+    "Light sensitivity",
+    "Walking changed",
+    "Words felt jumbled",
+  ]);
+  assert.equal(withoutOnset.headache, "no");
+  assert.equal(withoutOnset.medicationTaken, "Fictional medicine");
+  assert.equal(withoutOnset.episodeImpact, "Left the shop early");
   await phone.locator("#ep-when").fill(expected.changeFromUsual.approximateOnset);
   await phone.locator("#ep-save").tap();
   await phone.locator("#eptoast").filter({ hasText: "Saved." }).waitFor();
@@ -311,6 +330,10 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
     "recent onset leaves duration unrecorded",
   );
   await phone.locator("#ep-notes").fill("Noticed a change while getting ready");
+  if ((await phone.locator("#ep-extra").getAttribute("open")) == null)
+    await phone.locator("#ep-extra summary").tap();
+  await phone.locator("#ep-recovered").fill(expected.changeFromUsual.approximateOnset);
+  await phone.locator("#ep-recovery").fill("Could read again after resting");
   await phone.locator("#ep-save").tap();
   await phone.locator("#eptoast").filter({ hasText: "Saved." }).waitFor();
   await phone.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
@@ -326,11 +349,14 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   assert.equal(snapshots[captureId].changeFromUsual, true);
   assert.equal(snapshots[captureId].duration, "");
 
+  await handset.clock.setFixedTime(new Date("2026-11-19T20:00:00Z"));
   await phone.locator("#t-today").tap();
   await phone.locator(`#today-ongoing [data-end-episode-now="${expected.ongoingEpisode}"]`).tap();
   await saved(phone);
   const finished = await exportAccount(phone);
   assert.ok(finished[expected.ongoingEpisode].endedAt, "legacy Episode still ends");
+  assert.equal(finished[expected.ongoingEpisode].duration, "Over a day");
+  await handset.clock.setFixedTime(new Date(expected.changeFromUsual.capturedAt));
   for (const id of [captureId, expected.ongoingEpisode]) {
     const response = await phone.request.delete(`/api/docs/${id}`, {
       headers: { "X-Requested-With": "jiggered" },
@@ -354,6 +380,17 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   assert.deepEqual(await exportAccount(phone), finished);
   await phone.reload();
   await loaded(phone);
+  await phone.locator("#t-account").tap();
+  await phone.locator("#account-tab-profile").tap();
+  const shortcutSettings = phone
+    .locator("#profile-form details")
+    .filter({ has: phone.getByText("Symptom shortcuts", { exact: true }) });
+  if ((await shortcutSettings.getAttribute("open")) == null)
+    await shortcutSettings.locator("summary").tap();
+  await phone.locator('[name="episodeTemplates"]').selectOption("migraine");
+  await phone.locator("#profile-episode-pins").fill("Speech felt slower");
+  await phone.locator("#profile-save").tap();
+  await phone.locator("#profile-msg").filter({ hasText: "Saved." }).waitFor();
   await phone.locator("#t-history").tap();
   if ((await section.getAttribute("open")) == null) await section.locator("summary").tap();
   const captureRow = phone
@@ -361,6 +398,21 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
     .filter({ has: phone.locator(`[data-id="${captureId}"]`) });
   assert.match(await captureRow.textContent(), /Linked plan adjustment · Moved Food shop/);
   await captureRow.getByRole("button", { name: "Edit" }).tap();
+  const editedShortcuts = phone.locator("#ep-sym-shortcuts");
+  if ((await editedShortcuts.getAttribute("open")) == null)
+    await editedShortcuts.locator("summary").tap();
+  assert.equal(await phone.locator("#ep-shortcuts-fnd").isVisible(), false);
+  await editedShortcuts.getByRole("button", { name: "Speech felt slower", exact: true }).waitFor();
+  assert.equal(await phone.locator('input[name="sym"][value="Walking changed"]').isChecked(), true);
+  assert.equal(
+    await phone.locator('input[name="sym"][value="Words felt jumbled"]').isChecked(),
+    true,
+  );
+  assert.equal(await phone.locator("#ep-recovery").inputValue(), "Could read again after resting");
+  assert.equal(
+    await phone.locator("#ep-recovered").inputValue(),
+    expected.changeFromUsual.approximateOnset,
+  );
   await phone.locator("#ep-plan").tap();
   await phone.locator("#plan-list").getByRole("button", { name: "Adjust Cook dinner" }).tap();
   await phone.locator("#plan-adjust-action").selectOption("swap");
@@ -487,6 +539,18 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
       "shortcut stays within the viewport at 200% text",
     );
   }
+  await desktop.locator("#t-episode").click();
+  await desktop.locator("#ep-change").check();
+  assert.equal(await desktop.locator("#ep-when").inputValue(), "");
+  assert.equal(await desktop.locator("#ep-dur").inputValue(), "");
+  await desktop.locator("#ep-save").click();
+  await desktop.locator("#eptoast").filter({ hasText: "Saved." }).waitFor();
+  const newChange = Object.entries(await exportAccount(desktop)).find(
+    ([id, episode]) => id.startsWith("e-") && id !== captureId && episode.changeFromUsual,
+  )?.[1];
+  assert.ok(newChange?.capturedLocal);
+  assert.equal(newChange.when, "");
+  assert.equal(newChange.endedAt, "");
   assert.deepEqual(errors, []);
   console.log(
     "Fictional week: Today views, offline capture with combined shortcuts and linked shop move, recap and symptom-free correction, Export and Restore, legacy finish, atomic move and Undo, keep, linked swap and Done",

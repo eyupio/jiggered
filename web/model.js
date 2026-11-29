@@ -922,7 +922,7 @@ export function validateEpisodeTimes(value, original = {}, now = new Date()) {
     value.endedAt === original.endedAt && Number.isFinite(original.endOffset)
       ? recordedInstant(value.endedAt, original.endOffset)
       : localInstant(value.endedAt);
-  if ((!original.capturedLocal || value.when) && !Number.isFinite(start))
+  if ((!(original.capturedLocal || value.changeFromUsual) || value.when) && !Number.isFinite(start))
     return ["ep-when", "Choose when it started."];
   if (start > now.getTime())
     return ["ep-when", "Start time can't be in the future. Choose a time before now."];
@@ -932,6 +932,17 @@ export function validateEpisodeTimes(value, original = {}, now = new Date()) {
     return ["ep-ended", "It can't have ended before it started. Choose a later end time."];
   if (value.endedAt && end > now.getTime())
     return ["ep-ended", "End time can't be in the future. Choose a time before now."];
+  if (value.recoveredAt) {
+    const recovered =
+      value.recoveredAt === original.recoveredAt && Number.isFinite(original.recoveryOffset)
+        ? recordedInstant(value.recoveredAt, original.recoveryOffset)
+        : localInstant(value.recoveredAt);
+    if (!Number.isFinite(recovered) || recovered > now.getTime() || recovered < start)
+      return [
+        "ep-recovered",
+        "Choose a recovery time between the start and now, or leave it empty.",
+      ];
+  }
   return null;
 }
 

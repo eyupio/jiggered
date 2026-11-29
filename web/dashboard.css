@@ -718,6 +718,7 @@
   min-height: 44px;
 }
 #ep-observations,
+#ep-extra,
 #ep-sym-shortcuts,
 #ep-sym-shortcuts fieldset {
   grid-template-columns: minmax(0, 1fr);

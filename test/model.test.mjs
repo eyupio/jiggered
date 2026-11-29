@@ -449,6 +449,26 @@ test("episode chronology uses recorded offsets across zones and supports overnig
   );
 });
 
+test("change from usual may omit onset and recovery retains its original zone", () => {
+  const now = new Date("2026-10-02T12:00Z");
+  assert.equal(m.validateEpisodeTimes({ changeFromUsual: true, when: "" }, {}, now), null);
+  const original = {
+    when: "2026-10-02T10:00",
+    whenOffset: 0,
+    recoveredAt: "2026-10-02T07:00",
+    recoveryOffset: -240,
+  };
+  assert.equal(m.validateEpisodeTimes(original, original, now), null);
+  assert.equal(
+    m.validateEpisodeTimes(
+      { ...original, recoveredAt: m.nowLocal(new Date("2026-10-02T09:00Z")) },
+      original,
+      now,
+    )?.[0],
+    "ep-recovered",
+  );
+});
+
 test("legacy activity correction targets one duplicate, preserves position and replays idempotently", async () => {
   const { identifyEntries, applyOp } = await import("../web/model.js");
   const legacy = {
