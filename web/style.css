@@ -1294,6 +1294,10 @@ input[type="search"] {
     color: var(--muted);
     font-weight: 700;
   }
+  #summary-preview td > p {
+    grid-column: 2;
+    margin: 0;
+  }
   #summary-preview td:empty {
     display: none;
   }

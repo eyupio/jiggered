@@ -51,6 +51,28 @@ database; changing seed environment variables does not override saved settings.
 Use a disposable database for development and keep real health data and backup
 archives outside the checkout.
 
+## Propose a symptom shortcut
+
+Open a feature request with the task it should make easier, sample button and
+saved wording, and one fictional Episode. Use words a person could say about
+what they noticed. Keep the group optional and composable with existing groups
+and pinned phrases. It should be possible to record a change from usual without
+guessing an onset, and disabling the group should leave old Episodes readable.
+
+For example, propose **Add trouble gripping** with the saved phrase
+**Grip felt weaker than usual**. In the fictional example, Noor notices the
+change on Monday, captures it on Tuesday and records the end on Thursday. The
+appointment summary for Monday through Thursday should show one Episode, three
+dates with a recorded Episode time, and one date without a symptom observation.
+It should show Noor's phrase after the shortcut is disabled and after an Account
+export and restore. Any private note stays omitted unless Noor selects it.
+
+Point to the wording and expected summary in the PR. Reuse the
+[fictional week](web/fictional-week.json) and add a focused assertion to
+[test/browser-fictional-week.cjs](test/browser-fictional-week.cjs) if the proposal
+changes capture, export, restore, or the appointment summary. Keep real logs
+and personal examples out of issues, PRs and test data.
+
 ## Find the right file
 
 | Area                                                | Files                                                                                                                                                |
