@@ -30,6 +30,7 @@ import {
   HISTORY_RANGES,
   appointmentCounts,
   appointmentEpisodes,
+  appointmentRangeStart,
   appointmentStart,
 } from "./history-model.js";
 import { chartMarkup, connectCharts } from "./history-charts.js";
@@ -69,6 +70,7 @@ export function init(ctx) {
     rangeToday = ctx.today(),
     chartWindow = savedText(saved.chartWindow),
     currentData,
+    summaryFrom,
     summaryEpisodes = [];
   const excluded = new Set(
     (Array.isArray(saved.summary?.excluded) ? saved.summary.excluded : []).filter(
@@ -392,7 +394,7 @@ export function init(ctx) {
     const sm = summariseRecords(
       currentData.days.filter((day) => !excluded.has("d-" + day.date)),
       summaryEpisodes.filter(([id]) => !excluded.has(id)).map(([, episode]) => episode),
-      currentData.from,
+      summaryFrom,
       currentData.to,
     );
     const label = HISTORY_RANGES.find(([v]) => v === rangeMode)?.[1] || "Custom dates";
@@ -499,9 +501,13 @@ export function init(ctx) {
     restoredSymptom = "";
     const data = historyInsights(docs, S, today, filters(), records);
     currentData = data;
+    summaryFrom =
+      !data.error && rangeMode === "all"
+        ? appointmentRangeStart(records.episodes, data.from)
+        : data.from;
     summaryEpisodes = data.error
       ? []
-      : appointmentEpisodes(records.episodes, filters(), data.from, data.to);
+      : appointmentEpisodes(records.episodes, filters(), summaryFrom, data.to);
     const days = data.days || [],
       eps = data.episodes || [];
     const active = [...activeFilters(), ...(rangeMode === "custom" ? ["custom dates"] : [])];
@@ -541,7 +547,7 @@ export function init(ctx) {
         : "";
     $("summary-period").textContent =
       data.error ||
-      `${fmtDay(data.from, L)} – ${fmtDay(data.to, L)} · ${plural(days.length, "day")} · ${plural(summaryEpisodes.length, "episode")}${active.length ? " · filters active" : ""}`;
+      `${fmtDay(summaryFrom, L)} – ${fmtDay(data.to, L)} · ${plural(days.length, "day")} · ${plural(summaryEpisodes.length, "episode")}${active.length ? " · filters active" : ""}`;
     $("history-record-count").textContent =
       `${plural(days.length, "day")} · ${plural(eps.length, "episode")}`;
     $("history-explore").hidden = !!data.error;

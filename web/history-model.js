@@ -55,15 +55,23 @@ export function appointmentEpisodes(episodes, filters, from, to) {
   });
 }
 
+function appointmentDates(episode) {
+  return [episode.when, episode.capturedLocal, episode.endedAt]
+    .map((time) => time?.slice(0, 10))
+    .filter(validDate);
+}
+
+export function appointmentRangeStart(episodes, from) {
+  for (const [, episode] of episodes)
+    for (const date of appointmentDates(episode)) if (date < from) from = date;
+  return from;
+}
+
 export function appointmentCounts({ from, to, days, episodes }) {
-  const inPeriod = (date) => validDate(date) && date >= from && date <= to;
   const observed = new Set();
-  for (const episode of episodes) {
-    for (const time of [episode.when, episode.capturedLocal, episode.endedAt]) {
-      const date = time?.slice(0, 10);
-      if (inPeriod(date)) observed.add(date);
-    }
-  }
+  for (const episode of episodes)
+    for (const date of appointmentDates(episode))
+      if (date >= from && date <= to) observed.add(date);
   const symptomFree = new Set(
     days.filter((day) => day.symptomFree === true).map((day) => day.date),
   );

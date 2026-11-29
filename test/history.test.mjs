@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   appointmentCounts,
   appointmentEpisodes,
+  appointmentRangeStart,
   historyRange,
   historyInsights,
   validDate,
@@ -51,6 +52,29 @@ test("appointment summaries include overlapping episodes without inventing dates
   );
   assert.deepEqual(appointmentCounts({ from, to, days: [], episodes: [selected[0][1]] }), {
     observed: 0,
+    symptomFree: 0,
+    unknown: 1,
+  });
+});
+
+test("the all-time appointment period includes onset before capture without moving the History range", () => {
+  const record = {
+    ...episode("2026-11-15T09:00", ["Light"]),
+    capturedLocal: "2026-11-17T11:00",
+    endedAt: "2026-11-18T14:00",
+  };
+  const docs = { "e-1": record };
+  const to = "2026-11-18";
+  const history = historyInsights(docs, DEFAULTS, to);
+  assert.equal(history.from, "2026-11-17");
+  assert.deepEqual(
+    history.episodes.map(([id]) => id),
+    ["e-1"],
+  );
+  const from = appointmentRangeStart(history.episodes, history.from);
+  assert.equal(from, "2026-11-15");
+  assert.deepEqual(appointmentCounts({ from, to, days: [], episodes: [record] }), {
+    observed: 3,
     symptomFree: 0,
     unknown: 1,
   });
