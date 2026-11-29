@@ -717,6 +717,19 @@
   border-radius: var(--radius-sm);
   min-height: 44px;
 }
+#ep-observations,
+#ep-extra,
+#ep-sym-shortcuts,
+#ep-sym-shortcuts fieldset {
+  grid-template-columns: minmax(0, 1fr);
+}
+#ep-sym-shortcuts fieldset + fieldset {
+  margin-block-start: var(--space-3);
+}
+#ep-sym-shortcuts button {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 .app-shell .warn {
   padding: var(--space-4) var(--space-5);
   line-height: var(--leading-normal);

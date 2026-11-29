@@ -600,6 +600,11 @@ export function init(ctx) {
       <span class="meta">${[x.changeFromUsual && x.symptoms.length ? "Change from usual" : "", x.onset, x.duration].filter(Boolean).join(" · ")}</span>
       ${(x.before || []).length ? html`<span class="meta">Before: ${x.before.join(", ")}</span>` : ""}
       ${x.notes ? html`<span class="meta">${x.notes}</span>` : ""}
+      ${x.headache === "yes" ? html`<span class="meta">Headache recorded</span>` : ""}
+      ${x.headache === "no" ? html`<span class="meta">No headache</span>` : ""}
+      ${x.headache === "unsure" ? html`<span class="meta">Unsure about headache</span>` : ""}
+      ${x.episodeImpact ? html`<span class="meta">Impact · ${x.episodeImpact}</span>` : ""}
+      ${x.recoveredAt || x.recoveryNote ? html`<span class="meta">Recovery · ${[x.recoveredAt && fmtWhen(x.recoveredAt, L), x.recoveryNote].filter(Boolean).join(" · ")}</span>` : ""}
       ${(adjustments.get(id) || []).map((label) => html`<span class="meta">Linked plan adjustment · ${label}</span>`)}
       <span class="actions"><button class="x edit" data-id="${id}">Edit</button> <button class="x del" data-id="${id}">Delete</button></span></div>`,
       )}`,

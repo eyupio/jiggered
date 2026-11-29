@@ -6,10 +6,31 @@ import { HISTORY_RANGES } from "./history-model.js";
 import { normaliseAvatar, readAvatar, showAvatar } from "./avatar.js";
 import { REGIONS, normaliseRegion, emergencyCall, applyRegion } from "./region.js";
 
+export function episodePreferences(value) {
+  const templates = ["migraine", "fnd", "none"].includes(value?.episodeTemplates)
+    ? value.episodeTemplates
+    : "both";
+  const pins = (typeof value?.episodePins === "string" ? value.episodePins : "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return { templates, pins: [...new Set(pins)] };
+}
+
 export function normaliseProfile(value) {
   const p = value && typeof value === "object" ? value : {};
   const text = (v, n) => (typeof v === "string" ? [...v.trim()].slice(0, n).join("") : "");
+  const { templates, pins } = episodePreferences(p);
   return {
+    ...(templates !== "both" ? { episodeTemplates: templates } : {}),
+    ...(pins.length
+      ? {
+          episodePins: pins
+            .slice(0, 12)
+            .map((line) => text(line, 80))
+            .join("\n"),
+        }
+      : {}),
     todayView: ["energy", "symptoms", "both"].includes(p.todayView) ? p.todayView : "",
     weeklyReview: p.weeklyReview === true,
     reviewDismissedWeek: /^\d{4}-\d{2}-\d{2}$/.test(p.reviewDismissedWeek || "")
@@ -63,6 +84,8 @@ export function initProfile(ctx) {
       "energyTheme",
       "region",
       "todayView",
+      "episodeTemplates",
+      "episodePins",
     ];
   let avatar = "",
     photoTask = 0,
@@ -80,7 +103,8 @@ export function initProfile(ctx) {
   });
   const fill = (value) => {
     const p = normaliseProfile(value);
-    for (const key of fields) form.elements[key].value = p[key];
+    for (const key of fields)
+      form.elements[key].value = p[key] ?? (key === "episodeTemplates" ? "both" : "");
     $("profile-weekly-review").checked = p.weeklyReview;
     avatar = p.avatar;
     photoTask++;
@@ -177,6 +201,12 @@ export function initProfile(ctx) {
     if ([...value.displayName].length > 60 || [...value.focus].length > 160) {
       $("profile-msg").textContent =
         "Keep your display name within 60 characters and your focus within 160.";
+      return;
+    }
+    const { pins } = episodePreferences(value);
+    if (pins.length > 12 || pins.some((line) => [...line].length > 80)) {
+      $("profile-msg").textContent = "Use up to 12 pinned phrases of 80 characters each.";
+      $("profile-episode-pins").focus();
       return;
     }
     submitted = normaliseProfile(value);

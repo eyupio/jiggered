@@ -477,14 +477,14 @@
           <form id="epform" novalidate>
             <p class="meta" id="ep-captured" hidden></p>
             <button class="secondary" type="button" id="ep-plan" hidden>Adjust today</button>
-            <label class="toggle" id="ep-change-row" hidden>
+            <label class="toggle" id="ep-change-row">
               <input type="checkbox" id="ep-change" /> Change from usual
             </label>
             <div class="field-block">
               <label class="legend" id="ep-when-label" for="ep-when">When it started</label
               ><input type="datetime-local" id="ep-when" required />
             </div>
-            <fieldset>
+            <fieldset id="ep-observations">
               <legend>What you noticed</legend>
               <label class="field chip-search" id="ep-sym-q-row" hidden
                 ><span class="sr-only">Search symptoms</span
@@ -507,6 +507,46 @@
               ></div>
               <div class="chips" id="ep-sym"></div>
               <button type="button" class="secondary small" id="ep-sym-more" hidden></button>
+              <details class="hint" id="ep-sym-shortcuts">
+                <summary>Symptom shortcuts</summary>
+                <p>Choose what you noticed. You can use either group or both.</p>
+                <fieldset id="ep-shortcuts-migraine">
+                  <legend>Migraine</legend>
+                  <div class="row">
+                    <button type="button" class="secondary" data-add-symptom="Light sensitivity">
+                      Add light sensitivity
+                    </button>
+                    <button type="button" class="secondary" data-add-symptom="Sound sensitivity">
+                      Add sound sensitivity
+                    </button>
+                    <button type="button" class="secondary" data-add-symptom="Word-finding trouble">
+                      Add trouble finding words
+                    </button>
+                  </div>
+                </fieldset>
+                <fieldset id="ep-shortcuts-fnd">
+                  <legend>Functional neurological disorder (FND)</legend>
+                  <div class="row">
+                    <button type="button" class="secondary" data-add-symptom="Walking changed">
+                      Add walking change
+                    </button>
+                    <button type="button" class="secondary" data-add-symptom="Movement changed">
+                      Add movement change
+                    </button>
+                    <button type="button" class="secondary" data-add-symptom="Speech change">
+                      Add speech change
+                    </button>
+                  </div>
+                </fieldset>
+                <fieldset id="ep-shortcuts-personal" hidden>
+                  <legend>Your pinned phrases</legend>
+                  <div class="row" id="ep-shortcuts-pinned"></div>
+                </fieldset>
+                <p class="meta" id="ep-shortcut-status" role="status"></p>
+                <button type="button" class="x" data-settings="profile-panel">
+                  Manage shortcuts in Profile
+                </button>
+              </details>
             </fieldset>
             <fieldset>
               <legend>
@@ -547,6 +587,34 @@
               <div class="chips" id="ep-trig"></div>
               <button type="button" class="secondary small" id="ep-trig-more" hidden></button>
             </fieldset>
+            <details class="hint" id="ep-extra">
+              <summary>Headache, medication, impact and recovery</summary>
+              <label class="field"
+                >Headache
+                <select id="ep-headache">
+                  <option value="">Not recorded</option>
+                  <option value="yes">Had a headache</option>
+                  <option value="no">No headache</option>
+                  <option value="unsure">Unsure</option>
+                </select>
+              </label>
+              <label class="field"
+                >Medication taken
+                <input id="ep-medication" maxlength="500" />
+              </label>
+              <label class="field"
+                >How it affected you
+                <textarea id="ep-impact" maxlength="1000" rows="2"></textarea>
+              </label>
+              <label class="field"
+                >When you noticed recovery (optional)
+                <input id="ep-recovered" type="datetime-local" />
+              </label>
+              <label class="field"
+                >What recovery was like
+                <textarea id="ep-recovery" maxlength="1000" rows="2"></textarea>
+              </label>
+            </details>
             <div class="field-block">
               <label class="legend" for="ep-notes">Notes</label
               ><textarea
@@ -1117,6 +1185,31 @@
             <p class="hint" id="today-view-hint">
               Save profile to change what you see first on Today.
             </p>
+            <details class="hint">
+              <summary>Symptom shortcuts</summary>
+              <label class="field"
+                >Shortcut groups
+                <select name="episodeTemplates">
+                  <option value="both">Migraine and FND</option>
+                  <option value="migraine">Migraine</option>
+                  <option value="fnd">FND</option>
+                  <option value="none">Neither</option>
+                </select>
+              </label>
+              <label class="field"
+                >Pinned phrases
+                <textarea
+                  name="episodePins"
+                  id="profile-episode-pins"
+                  maxlength="1000"
+                  rows="3"
+                  aria-describedby="profile-episode-pins-hint"
+                ></textarea>
+              </label>
+              <p class="hint" id="profile-episode-pins-hint">
+                One phrase per line, up to 12 phrases of 80 characters. Save profile to apply.
+              </p>
+            </details>
             <fieldset class="energy-theme-picker" aria-describedby="energy-theme-hint">
               <legend>Energy language</legend>
               <p class="hint" id="energy-theme-hint">

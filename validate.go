@@ -80,8 +80,8 @@ func validateRecordFields(value map[string]any, episode bool) error {
 	textFields := []string{"when", "endedAt", "whenZone", "endZone", "notes", "onset", "duration", "date"}
 	timeFields := []string{"when", "endedAt"}
 	if episode {
-		textFields = append(textFields, "capturedAt", "capturedLocal")
-		timeFields = append(timeFields, "capturedLocal")
+		textFields = append(textFields, "capturedAt", "capturedLocal", "recoveredAt", "recoveryZone")
+		timeFields = append(timeFields, "capturedLocal", "recoveredAt")
 	}
 	for _, field := range textFields {
 		if v, ok := value[field]; ok {
@@ -118,6 +118,17 @@ func validateRecordFields(value map[string]any, episode bool) error {
 	if v, ok := value["capturedAt"].(string); ok {
 		if _, err := time.Parse(time.RFC3339Nano, v); err != nil {
 			return fmt.Errorf("capturedAt must be an exact date and time with an offset")
+		}
+	}
+	if v, ok := value["headache"]; ok && v != "" && v != "yes" && v != "no" && v != "unsure" {
+		return fmt.Errorf("unknown headache observation")
+	}
+	for name, limit := range map[string]int{"medicationTaken": 500, "episodeImpact": 1000, "recoveryNote": 1000} {
+		if v, ok := value[name]; ok {
+			text, ok := v.(string)
+			if !ok || utf8.RuneCountInString(text) > limit {
+				return fmt.Errorf("%s must be text up to %d characters", name, limit)
+			}
 		}
 	}
 	if v, ok := value["changeFromUsual"]; ok {
