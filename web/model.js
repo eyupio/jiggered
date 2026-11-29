@@ -754,15 +754,20 @@ export function summary(docs, S, range, today) {
   const selected = selectHistory(docs, { ...filters, from, to });
   const days = selected.days;
   const episodes = selected.episodes.map(([, e]) => e);
+  const first = all
+    ? [
+        today,
+        ...days.map((d) => d.date),
+        ...episodes.map((e) => episodeWhen(e).slice(0, 10)),
+      ].sort()[0]
+    : from;
+  return summariseRecords(days, episodes, first, to);
+}
+
+export function summariseRecords(days, episodes, from, to) {
   const count = (s) => days.filter((d) => d.status === s).length;
   return {
-    from: all
-      ? [
-          today,
-          ...days.map((d) => d.date),
-          ...episodes.map((e) => episodeWhen(e).slice(0, 10)),
-        ].sort()[0]
-      : from,
+    from,
     to,
     days,
     episodes,

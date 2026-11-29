@@ -349,6 +349,34 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   assert.equal(snapshots[captureId].changeFromUsual, true);
   assert.equal(snapshots[captureId].duration, "");
 
+  const checkAppointment = async (ended) => {
+    const filter = phone.locator("#history-filter-panel");
+    if ((await filter.getAttribute("open")) == null) await filter.locator("summary").tap();
+    const date = expected.changeFromUsual.capturedAt.slice(0, 10);
+    await phone.locator("#hist-from").fill(date);
+    await phone.locator("#hist-to").fill(date);
+    await phone.locator("#history-prepare").tap();
+    const summary = phone.locator("#summary-preview");
+    assert.match(await summary.textContent(), /Episodes \(2\)/);
+    assert.match(await summary.textContent(), /Started before this period/);
+    assert.match(await summary.textContent(), /1 day with an Episode time recorded/);
+    assert.doesNotMatch(
+      await summary.textContent(),
+      /Fictional medicine|Noticed a change while getting ready/,
+    );
+    assert.equal((await summary.textContent()).includes("Still going"), !ended);
+    assert.equal(
+      await summary.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      true,
+      "appointment preview fits the phone",
+    );
+    if (ended) await harness.screenshot(phone, "stage6-restored-appointment-phone.png");
+    await phone.locator("#sum-preview").tap();
+    await phone.locator("#history-share > summary").tap();
+    await phone.locator("#history-range").selectOption("30");
+  };
+  await checkAppointment(false);
+
   await handset.clock.setFixedTime(new Date("2026-11-19T20:00:00Z"));
   await phone.locator("#t-today").tap();
   await phone.locator(`#today-ongoing [data-end-episode-now="${expected.ongoingEpisode}"]`).tap();
@@ -392,6 +420,7 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   await phone.locator("#profile-save").tap();
   await phone.locator("#profile-msg").filter({ hasText: "Saved." }).waitFor();
   await phone.locator("#t-history").tap();
+  await checkAppointment(true);
   if ((await section.getAttribute("open")) == null) await section.locator("summary").tap();
   const captureRow = phone
     .locator("#eps .ep")
@@ -553,6 +582,6 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   assert.equal(newChange.endedAt, "");
   assert.deepEqual(errors, []);
   console.log(
-    "Fictional week: Today views, offline capture with combined shortcuts and linked shop move, recap and symptom-free correction, Export and Restore, legacy finish, atomic move and Undo, keep, linked swap and Done",
+    "Fictional week: Today views, offline capture with combined shortcuts and linked shop move, recap and symptom-free correction, boundary-aware appointment summary before and after Restore, legacy finish, atomic move and Undo, keep, linked swap and Done",
   );
 });

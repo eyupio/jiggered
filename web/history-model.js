@@ -36,6 +36,25 @@ export const validDate = (key) => {
   }
   return ok;
 };
+export function appointmentStart(episode) {
+  const onset = episode.when?.slice(0, 10);
+  return validDate(onset) ? onset : episodeWhen(episode).slice(0, 10);
+}
+
+export function appointmentEpisodes(episodes, filters, from, to) {
+  const matching = selectHistoryFrom([], episodes, { ...filters, from: "", to: "" }).episodes;
+  return matching.filter(([, episode]) => {
+    const start = appointmentStart(episode);
+    const capture = episode.capturedLocal?.slice(0, 10);
+    const end = episode.endedAt?.slice(0, 10);
+    const inPeriod = (date) => validDate(date) && date >= from && date <= to;
+    if ([start, capture, end].some(inPeriod)) return true;
+    if (!validDate(start) || start > to) return false;
+    if (validDate(end)) return end >= from;
+    return episode.duration === "Still going" && !episode.endedAt;
+  });
+}
+
 export function appointmentCounts({ from, to, days, episodes }) {
   const inPeriod = (date) => validDate(date) && date >= from && date <= to;
   const observed = new Set();

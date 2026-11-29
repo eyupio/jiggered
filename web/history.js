@@ -19,7 +19,7 @@ import {
   daysCsv,
   episodesCsv,
   activitiesCsv,
-  summary,
+  summariseRecords,
 } from "./model.js";
 
 import {
@@ -29,6 +29,8 @@ import {
   weeklyRecap,
   HISTORY_RANGES,
   appointmentCounts,
+  appointmentEpisodes,
+  appointmentStart,
 } from "./history-model.js";
 import { chartMarkup, connectCharts } from "./history-charts.js";
 import { normaliseProfile } from "./profile.js";
@@ -66,7 +68,8 @@ export function init(ctx) {
     initialised = false,
     rangeToday = ctx.today(),
     chartWindow = savedText(saved.chartWindow),
-    currentData;
+    currentData,
+    summaryEpisodes = [];
   const excluded = new Set(
     (Array.isArray(saved.summary?.excluded) ? saved.summary.excluded : []).filter(
       (id) => typeof id === "string" && /^(e-\d+|d-\d{4}-\d{2}-\d{2})$/.test(id),
@@ -198,8 +201,6 @@ export function init(ctx) {
       ...(currentData?.episodes || []),
     ]);
   };
-  const summaryDocs = () =>
-    Object.fromEntries(Object.entries(selectedDocs()).filter(([id]) => !excluded.has(id)));
   $("summary-choices").addEventListener("change", (event) => {
     const choice = event.target.closest("[data-summary-record]");
     if (!choice) return;
@@ -354,7 +355,7 @@ export function init(ctx) {
   function renderSharing() {
     const L = ctx.settings().locale;
     const records = [
-      ...(currentData?.episodes || []),
+      ...summaryEpisodes,
       ...(currentData?.days || []).map((d) => ["d-" + d.date, d]),
     ];
     const chosen = records.reduce((n, [id]) => n + Number(!excluded.has(id)), 0);
@@ -388,11 +389,11 @@ export function init(ctx) {
       );
       return;
     }
-    const sm = summary(
-      summaryDocs(),
-      S,
-      { from: currentData.from, to: currentData.to },
-      ctx.today(),
+    const sm = summariseRecords(
+      currentData.days.filter((day) => !excluded.has("d-" + day.date)),
+      summaryEpisodes.filter(([id]) => !excluded.has(id)).map(([, episode]) => episode),
+      currentData.from,
+      currentData.to,
     );
     const label = HISTORY_RANGES.find(([v]) => v === rangeMode)?.[1] || "Custom dates";
     const active = activeFilters();
@@ -418,7 +419,7 @@ export function init(ctx) {
       ${highlights ? html`<h2>What I want to discuss</h2><p class="summary-highlight">${highlights}</p>` : ""}
       <h2>Recorded symptom days</h2>
       <p>${plural(counts.observed, "day")} with an Episode time recorded · ${plural(counts.symptomFree, "day")} marked symptom-free · ${plural(counts.unknown, "day")} without a symptom observation.</p>
-      <p>Counts use the selected records. Dates between recorded Episode times remain unknown unless separately observed.</p>
+      <p>Episodes that overlap the period count once, including ones that began earlier. Only dates with a recorded start, capture or end in the period count as observed. Dates in between remain unknown unless separately recorded.</p>
       <h2>Check-ins</h2>
       <p>${plural(sm.days.filter((d) => d.status).length, "day")} with a check-in: ${sm.green} green, ${sm.amber} amber, ${sm.red} red.
         ${sm.avgUsed === null ? "" : `On the ${plural(sm.activityDays, "day")} with activities, the average net ${words().plural} were ${sm.avgUsed} (activities minus recovery; days with only a check-in are not counted).`}
@@ -430,7 +431,7 @@ export function init(ctx) {
         <p>${oftenLine(sm.topSymptoms, "Most often noticed:", "Each noticed once:")}</p>
         <p>${oftenLine(sm.topTriggers, "Most often in the day or two before:", "Each recorded once in the day or two before:")}</p>
         <table><thead><tr><th>Time</th><th>What was noticed</th><th>Onset</th><th>Duration</th><th>Ended</th><th>Before</th></tr></thead><tbody>
-        ${sm.episodes.map((e) => html`<tr><td data-label="Time">${formatEpisodeTime(e, L)}</td><td data-label="What was noticed">${episodeSymptoms(e)}${e.changeFromUsual && e.symptoms.length ? " · Change from usual" : ""}${e.episodeImpact ? html`<p><b>Impact:</b> ${e.episodeImpact}</p>` : ""}${$("sum-notes").checked && e.notes ? html`<p><b>Notes:</b> ${e.notes}</p>` : ""}${$("sum-medication").checked && e.medicationTaken ? html`<p><b>Medication:</b> ${e.medicationTaken}</p>` : ""}</td><td data-label="How it came on">${e.onset || ""}</td><td data-label="Approximate duration">${e.duration || ""}</td><td data-label="Ended (local)">${e.endedAt ? fmtWhen(e.endedAt, L) : "Not recorded"}</td><td data-label="Before">${(e.before || []).join(", ")}</td></tr>`)}
+        ${sm.episodes.map((e) => html`<tr><td data-label="Time">${formatEpisodeTime(e, L)}${appointmentStart(e) < sm.from ? html`<p>${e.when ? "Started" : "Captured"} before this period</p>` : ""}</td><td data-label="What was noticed">${episodeSymptoms(e)}${e.changeFromUsual && e.symptoms.length ? " · Change from usual" : ""}${e.episodeImpact ? html`<p><b>Impact:</b> ${e.episodeImpact}</p>` : ""}${$("sum-notes").checked && e.notes ? html`<p><b>Notes:</b> ${e.notes}</p>` : ""}${$("sum-medication").checked && e.medicationTaken ? html`<p><b>Medication:</b> ${e.medicationTaken}</p>` : ""}</td><td data-label="How it came on">${e.onset || ""}</td><td data-label="Approximate duration">${e.duration || ""}</td><td data-label="Ended (local)">${e.endedAt ? fmtWhen(e.endedAt, L) : "Not recorded"}</td><td data-label="Before">${(e.before || []).join(", ")}</td></tr>`)}
         </tbody></table>`
           : html`<p>None logged in this period.</p>`
       }
@@ -498,6 +499,9 @@ export function init(ctx) {
     restoredSymptom = "";
     const data = historyInsights(docs, S, today, filters(), records);
     currentData = data;
+    summaryEpisodes = data.error
+      ? []
+      : appointmentEpisodes(records.episodes, filters(), data.from, data.to);
     const days = data.days || [],
       eps = data.episodes || [];
     const active = [...activeFilters(), ...(rangeMode === "custom" ? ["custom dates"] : [])];
@@ -526,18 +530,18 @@ export function init(ctx) {
             ? !eps.length
             : id === "csv-activities"
               ? !days.some((d) => d.entries.length)
-              : !days.length && !eps.length);
+              : !days.length && !summaryEpisodes.length);
     // A disabled button that does not say why reads as broken.
     $("history-prepare-why").textContent = data.error
       ? "Fix the dates first."
-      : !days.length && !eps.length
+      : !days.length && !summaryEpisodes.length
         ? active.length
           ? "Nothing matches these filters yet."
           : "Nothing to summarise yet. Log a check-in first."
         : "";
     $("summary-period").textContent =
       data.error ||
-      `${fmtDay(data.from, L)} – ${fmtDay(data.to, L)} · ${plural(days.length, "day")} · ${plural(eps.length, "episode")}${active.length ? " · filters active" : ""}`;
+      `${fmtDay(data.from, L)} – ${fmtDay(data.to, L)} · ${plural(days.length, "day")} · ${plural(summaryEpisodes.length, "episode")}${active.length ? " · filters active" : ""}`;
     $("history-record-count").textContent =
       `${plural(days.length, "day")} · ${plural(eps.length, "episode")}`;
     $("history-explore").hidden = !!data.error;
