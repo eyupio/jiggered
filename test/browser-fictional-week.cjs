@@ -370,6 +370,14 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
       true,
       "appointment preview fits the phone",
     );
+    const impact = summary.locator('td[data-label="What was noticed"] p').filter({
+      hasText: "Impact:",
+    });
+    assert.equal(
+      await impact.evaluate((el) => getComputedStyle(el).gridColumnStart),
+      "2",
+      "impact stays in the value column on the phone",
+    );
     if (ended) await harness.screenshot(phone, "stage6-restored-appointment-phone.png");
     await phone.locator("#sum-preview").tap();
     await phone.locator("#history-share > summary").tap();
@@ -442,6 +450,28 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
     await phone.locator("#ep-recovered").inputValue(),
     expected.changeFromUsual.approximateOnset,
   );
+  await handset.setOffline(true);
+  await phone.evaluate(() => window.dispatchEvent(new Event("offline")));
+  if ((await phone.locator("#ep-extra").getAttribute("open")) == null)
+    await phone.locator("#ep-extra summary").tap();
+  const replayedImpact = "Left the shop early and rested at home";
+  await phone.locator("#ep-impact").fill(replayedImpact);
+  await phone.locator("#ep-save").tap();
+  await phone.locator("#eptoast").filter({ hasText: "queued on this device" }).waitFor();
+  assert.deepEqual(
+    (await exportAccount(desktop))[captureId],
+    finished[captureId],
+    "the offline edit has not reached the server",
+  );
+  await handset.setOffline(false);
+  await phone.evaluate(() => window.dispatchEvent(new Event("online")));
+  await phone.locator("#eptoast").filter({ hasText: "Saved." }).waitFor();
+  const replayed = await exportAccount(phone);
+  assert.deepEqual(replayed[captureId], {
+    ...finished[captureId],
+    episodeImpact: replayedImpact,
+  });
+  assert.equal(Object.keys(replayed).filter((id) => id.startsWith("e-")).length, 2);
   await phone.locator("#ep-plan").tap();
   await phone.locator("#plan-list").getByRole("button", { name: "Adjust Cook dinner" }).tap();
   await phone.locator("#plan-adjust-action").selectOption("swap");
@@ -582,6 +612,6 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   assert.equal(newChange.endedAt, "");
   assert.deepEqual(errors, []);
   console.log(
-    "Fictional week: Today views, offline capture with combined shortcuts and linked shop move, recap and symptom-free correction, boundary-aware appointment summary before and after Restore, legacy finish, atomic move and Undo, keep, linked swap and Done",
+    "Fictional week: Today views, offline capture with combined shortcuts and linked shop move, recap and symptom-free correction, boundary-aware appointment summary and offline replay after Restore, legacy finish, atomic move and Undo, keep, linked swap and Done",
   );
 });
