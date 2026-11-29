@@ -352,3 +352,73 @@
     max-width: none;
   }
 }
+
+.demo-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.demo-choices a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.public-article #demo-plan button,
+.public-article #demo-diary button,
+.public-article #demo-reset {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.demo-choices a[aria-current="true"] {
+  font-weight: 700;
+}
+
+.demo-status {
+  color: var(--muted);
+}
+
+.demo-status:empty {
+  margin: 0;
+}
+
+.demo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+  margin-block-end: var(--space-4);
+}
+
+.demo-grid h3,
+.demo-week p {
+  margin: 0;
+}
+
+.demo-week li {
+  margin-block-end: var(--space-3);
+}
+
+#demo-summary {
+  border-block-start: 1px solid var(--line);
+  margin-block-start: var(--space-4);
+}
+
+#demo-summary p {
+  margin-block: var(--space-2);
+}
+
+.public-article
+  :is(
+    #demo-plan,
+    #demo-diary,
+    #demo-reset,
+    #demo-destination,
+    #demo-preview-move,
+    #demo-move
+  )[hidden] {
+  display: none;
+}

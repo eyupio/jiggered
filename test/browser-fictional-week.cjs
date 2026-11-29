@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { runBrowser } = require("./support/browser.cjs");
-const fixture = require("./fixtures/energy-and-symptom-week.json");
+const fixture = require("../web/fictional-week.json");
 
 const { baseline, expected } = fixture;
 const loaded = (page) => page.locator("body:not(.app-loading) #t-today").waitFor();

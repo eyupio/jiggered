@@ -1,0 +1,66 @@
+<h1>Try a fictional week</h1>
+<p class="public-lead">
+  Move a commitment or explore a symptom diary with sample records. The demo requires no account and
+  resets when you leave the page.
+</p>
+<nav aria-label="Demo starting points" class="demo-choices">
+  <a href="/demo?view=plan" data-demo-view="plan">Adapt a busy day</a>
+  <a href="/demo?view=diary" data-demo-view="diary">Explore the symptom diary</a>
+</nav>
+<noscript
+  ><p>Enable JavaScript to try moving the shop and previewing the weekly summary.</p></noscript
+>
+<p class="demo-status" id="demo-status" role="status"></p>
+<section class="public-example" id="demo-plan" aria-labelledby="demo-plan-title" hidden>
+  <h2 id="demo-plan-title" tabindex="-1">Make room in the plan</h2>
+  <p>The food shop costs three spoons. See what changes if you move it to Friday.</p>
+  <div id="demo-plans" class="demo-grid"></div>
+  <div class="demo-choices">
+    <button type="button" class="p-button secondary" id="demo-preview-move">
+      Preview the move
+    </button>
+    <button
+      type="button"
+      class="p-button"
+      id="demo-move"
+      aria-describedby="demo-destination"
+      hidden
+    >
+      Move the shop to Friday
+    </button>
+  </div>
+  <p id="demo-destination" hidden></p>
+</section>
+<section class="public-example" id="demo-diary" aria-labelledby="demo-diary-title" hidden>
+  <h2 id="demo-diary-title" tabindex="-1">Look back at the week</h2>
+  <p>See what was observed, which days were left blank, and how the plan changed.</p>
+  <ul id="demo-week" class="demo-week"></ul>
+  <button
+    type="button"
+    class="p-button secondary"
+    id="demo-preview-summary"
+    aria-expanded="false"
+    aria-controls="demo-summary"
+  >
+    Preview appointment summary
+  </button>
+  <section id="demo-summary" aria-label="Appointment summary preview" hidden></section>
+</section>
+<button type="button" class="p-button secondary" id="demo-reset" hidden>
+  Reset fictional week
+</button>
+<h2>Start your own log</h2>
+{{if .SignedIn}}
+<p>Return to the account you already have. Your own records stay separate from the demo.</p>
+<p><a href="/">Open Jiggered</a></p>
+{{else if .Registration}}
+<p>This instance is accepting new accounts. Your log starts empty.</p>
+<p><a href="{{.CTA}}">{{.CTALabel}}</a></p>
+{{else}}
+<p>
+  Registration is closed on this instance. Sign in if you already have an account, or run your own
+  copy.
+</p>
+<p><a href="/login">Log in</a> · <a href="/for/self-hosters">Self-host Jiggered</a></p>
+{{end}}
+<script type="module" src="/demo.js"></script>

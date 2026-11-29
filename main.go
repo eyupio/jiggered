@@ -560,7 +560,7 @@ func newStatic(fsys fs.FS) *static {
 // The files a page loads, and the pages that load them, are named with this build's version
 // (/v/<version>/app.js). A changed file therefore always has a new URL, so nothing between the browser and this
 // server (a CDN with a four-hour default, a browser's own rules) can run an old script against a new page.
-var versionedFiles = []string{"/tokens.css", "/style.css", "/presence.css", "/public-base.css", "/public.css", "/dashboard.css", "/history.css", "/admin.css", "/energy.css", "/planner.css", "/tools.css", "/app.js", "/login.js", "/early-nav.js"}
+var versionedFiles = []string{"/tokens.css", "/style.css", "/presence.css", "/public-base.css", "/public.css", "/dashboard.css", "/history.css", "/admin.css", "/energy.css", "/planner.css", "/tools.css", "/app.js", "/login.js", "/early-nav.js", "/demo.js"}
 
 func (st *static) versionPage(page []byte) []byte {
 	for _, f := range versionedFiles {
@@ -584,9 +584,11 @@ func (st *static) serviceWorker(sw []byte) []byte {
 	return bytes.Replace(sw, []byte(`"jiggered-app-v1"`), []byte(`"jiggered-app-`+st.version+`"`), 1)
 }
 
-// versionedAsset serves /v/<version>/<file>. Public files (what the sign-in page needs) need no sign-in; the rest
-// is gated like the unversioned path. Under the current version a file never changes, so it may be kept for a
-// year; under any other version (a page left open across an upgrade) it is served, but never kept.
+// The demo uses a public fixture and shared, stateless app code.
+var publicDemoAssets = []string{"/demo.js", "/fictional-week.json", "/planner-model.js", "/model.js", "/calendar-model.js", "/fretboard-model.js", "/history-model.js", "/util.js"}
+
+// versionedAsset keeps private application files gated. A matching version can be cached
+// immutably; a page left open across an upgrade receives the new file without caching it.
 func (s *server) versionedAsset(files *static) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		file := "/" + r.PathValue("file")
@@ -599,7 +601,7 @@ func (s *server) versionedAsset(files *static) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		if !slices.Contains(publicAssets, file) && file != "/login.js" && !strings.HasPrefix(file, "/fonts/") && s.lookup(r) == nil {
+		if !slices.Contains(publicAssets, file) && !slices.Contains(publicDemoAssets, file) && file != "/login.js" && !strings.HasPrefix(file, "/fonts/") && s.lookup(r) == nil {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}

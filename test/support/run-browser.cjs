@@ -18,6 +18,7 @@ try {
   for (const script of [
     "browser-today",
     "browser-fictional-week",
+    "browser-demo",
     "browser-planner",
     "browser-calendar",
     "browser-tools",

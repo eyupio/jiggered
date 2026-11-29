@@ -26,6 +26,7 @@ var publicPages = []publicPage{
 	{"/features/energy-tracking", "public/energy.html", "Daily Energy Tracking & Personal Budgets | Jiggered", "Log daily energy, activities and rest with a personal points budget. Learn how Jiggered's check-ins work and how they relate to Spoon Theory.", "Energy tracking", "Energy"},
 	{"/features/symptom-tracking", "public/symptoms.html", "Track Symptom Episodes, Duration & Triggers | Jiggered", "Record symptom episodes, their duration and relevant circumstances. Review your personal history and export your observations with Jiggered.", "Symptom tracking", "Symptoms"},
 	{"/guides/spoon-theory", "public/spoons.html", "Spoon Theory & Personal Energy Budgets | Jiggered", "Learn what Spoon Theory means, read Christine Miserandino's original essay, and see how to log your own energy budget and activities in Jiggered.", "Spoon Theory", ""},
+	{"/demo", "public/demo.html", "Try a Fictional Week | Jiggered", "Try energy planning and a symptom diary with a resettable fictional week before creating an account.", "Try a fictional week", ""},
 	{"/pricing", "public/pricing.html", "Jiggered Pricing & Account Availability", "Jiggered is free to use. Check account availability, email verification requirements, and MIT-licensed self-hosting options.", "Pricing & access", ""},
 	{"/docs/getting-started", "public/start.html", "Start Your Energy & Symptom Log | Jiggered Guide", "Make your first energy check-in, log an activity, record a symptom episode and review your history. A practical guide to getting started with Jiggered.", "Getting started", "How it works"},
 	{"/docs/export-and-share", "public/export.html", "Export Your Symptom Diary to CSV or PDF | Jiggered", "Export days and symptom episodes as CSV, or preview a printable summary and save it as PDF. Choose what personal information you share.", "Export & share", ""},
@@ -93,7 +94,7 @@ var publicFooterGroups = []struct {
 	Title string
 	Paths []string
 }{
-	{"Product", []string{"/features/energy-tracking", "/features/symptom-tracking", "/pricing"}},
+	{"Product", []string{"/features/energy-tracking", "/features/symptom-tracking", "/demo", "/pricing"}},
 	{"Guides", []string{"/docs/getting-started", "/guides/spoon-theory", "/docs/export-and-share", "/docs/offline-use"}},
 	{"Use cases", []string{"/for/pacing", "/for/appointments", "/for/self-hosters"}},
 	{"Compare", []string{"/alternatives/bearable", "/alternatives/visible", "/alternatives/spreadsheet-or-paper-diary"}},

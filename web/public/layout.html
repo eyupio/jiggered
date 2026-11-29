@@ -117,6 +117,7 @@
         /></span>
       </nav>
       <article class="public-article">{{.Content}}</article>
+      {{if ne .Path "/demo"}}
       <aside class="public-next" aria-label="Account availability">
         <h2>
           {{if .SignedIn}}Pick up where you left off.{{else if .Registration}}Start with one
@@ -125,6 +126,7 @@
         <p>{{.Availability}}</p>
         <a class="p-button" href="{{.CTA}}">{{.CTALabel}}</a>
       </aside>
+      {{end}}
     </main>
     {{template "footer" .}}
   </body>
