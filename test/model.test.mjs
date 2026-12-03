@@ -671,6 +671,30 @@ test("group maps conflict only where the stored copy holds a different group for
   assert.deepEqual(m.operationConflicts(op, { symptomGroups: { A: "other" } }), ["symptomGroups"]);
 });
 
+test("finding answers and saved reports from two devices merge key by key", () => {
+  // The laptop hides one finding and removes a report while the phone, already saved, marked sleep Useful.
+  const op = {
+    id: "settings",
+    type: "settingsPatch",
+    before: { findingFeedback: { runs: "useful" }, reports: { r1: { name: "A" } } },
+    arg: { findingFeedback: { runs: "useful", plans: "hidden" }, reports: {} },
+  };
+  const server = {
+    budget: 10,
+    findingFeedback: { runs: "useful", sleep: "useful" },
+    reports: { r1: { name: "A" }, r2: { name: "B" } },
+  };
+  assert.deepEqual(m.operationConflicts(op, server), []);
+  const merged = m.applyOp(op, server);
+  assert.deepEqual(merged.findingFeedback, { runs: "useful", sleep: "useful", plans: "hidden" });
+  assert.deepEqual(merged.reports, { r2: { name: "B" } });
+  assert.equal(merged.budget, 10);
+  // The same key changed two ways is still a conflict.
+  assert.deepEqual(m.operationConflicts(op, { ...server, findingFeedback: { plans: "useful" } }), [
+    "findingFeedback",
+  ]);
+});
+
 test("an amber or red check-in takes its cost off the day, and changing or clearing it puts it back", () => {
   const S = m.normaliseSettings({ budget: 10, sleepPenalty: 3 });
   assert.equal(S.amberPenalty, 3);

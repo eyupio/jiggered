@@ -1,10 +1,11 @@
 // The Dashboard tab: three plain questions, each with one figure, one sentence and one next step.
 // It only reads; every action opens the tab that does the work (Today, Plan, History, Episode).
 import { $, html, setHTML, fmtDay } from "./util.js";
+import { setStable } from "./planner.js";
 import { energyWords, energyAmount, themeOf } from "./energy-theme.js";
 import { describeCalendarDay, summariseCalendarDay } from "./history-matrix.js";
 import { renderOngoing } from "./episodes.js";
-import { findings, followStep } from "./findings.js";
+import { findings, followStep, arrange, lensKey, setFeedback } from "./findings.js";
 import {
   todayAnswer,
   aheadAnswer,
@@ -227,6 +228,7 @@ export function init(ctx) {
 
   // ---- the record: a 12-week grid with filters ----
   let grid;
+  const feedback = () => ctx.store.view("settings")?.findingFeedback || {};
   function renderGrid() {
     grid = recordGrid(ctx.store.all(), S(), ctx.today());
     const theme = themeOf(ctx),
@@ -262,15 +264,22 @@ export function init(ctx) {
       html`<option value="">An activity…</option>${grid.activities.map((a) => html`<option>${a}</option>`)}`,
     );
     // Open on the strongest finding the grid can show, or the first filter with enough days.
-    if (!chosen || (!LENSES.includes(lens) && !grid.activities.includes(lens)))
+    // Findings marked Not for me are skipped; those marked Useful come first.
+    if (!chosen || (!LENSES.includes(lens) && !grid.activities.includes(lens))) {
+      const fb = feedback(),
+        fallback = firstLens(grid);
       lens =
-        findings(
-          grid.cells.filter((c) => c.day).map((c) => c.day),
-          ctx.store.all(),
-          S(),
-          ctx.today(),
-        ).find((f) => f.lens === "sleep" || grid.activities.includes(f.lens))?.lens ||
-        firstLens(grid);
+        arrange(
+          findings(
+            grid.cells.filter((c) => c.day).map((c) => c.day),
+            ctx.store.all(),
+            S(),
+            ctx.today(),
+          ),
+          fb,
+        ).shown.find((f) => f.lens === "sleep" || grid.activities.includes(f.lens))?.lens ||
+        (fb[lensKey(fallback)] === "hidden" ? "all" : fallback);
+    }
     applyLens(false);
     renderDay();
   }
@@ -291,12 +300,13 @@ export function init(ctx) {
       const c = grid.cells.find((x) => x.date === b.dataset.date);
       b.classList.toggle("is-hit", f.match(c));
     }
-    const lead = parseInt(f.figure, 10);
-    setHTML(
+    const lead = parseInt(f.figure, 10),
+      key = !f.thin && lensKey(lens);
+    setStable(
       $("dash-finding"),
       f.thin
         ? html`<p class="dash-answer"><b>Not enough days yet.</b></p><p class="dash-say">${lens === "all" || lens === "over" ? "Check in and log activities on a few more days, and this fills in." : `This needs at least 5 matching days and 5 others to compare. There ${f.count === 1 ? "is 1" : `are ${f.count}`} so far; the grid still shows them.`}</p>`
-        : html`<p class="dash-answer"><b class="dash-figure"><span data-count>${animate ? shownFigure : lead}</span>${f.figure.slice(String(lead).length)}</b> <span>${f.unit}</span></p><p class="dash-say">${f.say}</p>`,
+        : html`<p class="dash-answer"><b class="dash-figure"><span data-count>${animate ? shownFigure : lead}</span>${f.figure.slice(String(lead).length)}</b> <span>${f.unit}</span></p><p class="dash-say">${f.say}</p>${key ? html`<div class="finding-feedback" role="group" aria-label="Is this finding useful?"><button type="button" class="x" data-feedback="useful" aria-pressed="${feedback()[key] === "useful"}">Useful</button><button type="button" class="x" data-feedback="hidden" aria-pressed="false">Not for me</button></div>` : ""}`,
     );
     if (!f.thin) {
       countUp($("dash-finding").querySelector("[data-count]"), shownFigure, lead, animate);
@@ -343,6 +353,22 @@ export function init(ctx) {
       day = e.target.closest(".dash-day"),
       lensButton = e.target.closest("[data-lens]");
     if (go) followStep(ctx, go.dataset.dashGo);
+    const answer = e.target.closest("[data-feedback]");
+    if (answer) {
+      const value = answer.getAttribute("aria-pressed") === "true" ? "" : answer.dataset.feedback;
+      if (!setFeedback(ctx, lensKey(lens), value))
+        return ctx.toast("This tab can't save changes right now.");
+      if (value === "hidden") {
+        chosen = false;
+        ctx.toast("Hidden from your Dashboard. You can bring it back in History.");
+        renderGrid();
+      } else applyLens(false);
+      // The redraw replaced the button: keep the keyboard on the answer, or on the filter now showing.
+      (
+        (value !== "hidden" && $("dash-finding").querySelector('[data-feedback="useful"]')) ||
+        (LENSES.includes(lens) ? panel.querySelector(`[data-lens="${lens}"]`) : $("dash-activity"))
+      ).focus({ preventScroll: true });
+    }
     if (open) openCard(open.dataset.dashOpen);
     if (e.target.closest("[data-dash-back]")) closeCard();
     if (day) pick(day.dataset.date);

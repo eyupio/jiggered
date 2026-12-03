@@ -282,3 +282,26 @@ export function historyInsights(docs, S, today, filters = {}, records) {
       .slice(0, 6),
   };
 }
+
+// Saved reports: a named History period and filters, kept in the person's settings. A preset period stays relative
+// ("the last 30 days" moves on); a custom one keeps its dates. Whatever is stored is checked here, at the read boundary.
+export const REPORT_LIMIT = 20;
+const text = (v, n) => (typeof v === "string" ? [...v.trim()].slice(0, n).join("") : "");
+// Kept as { [id]: report } so two devices' saves merge report by report.
+export function savedReports(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+  return Object.entries(raw)
+    .filter(([, r]) => r && typeof r === "object" && text(r.name, 60))
+    .map(([id, r]) => ({
+      id,
+      name: text(r.name, 60),
+      range: r.range === "custom" || HISTORY_RANGES.some(([k]) => k === r.range) ? r.range : "30",
+      from: validDate(r.from) ? r.from : "",
+      to: validDate(r.to) ? r.to : "",
+      status: ["green", "amber", "red"].includes(r.status) ? r.status : "",
+      symptom: text(r.symptom, 60),
+      ongoing: r.ongoing === true,
+      query: text(r.query, 200),
+    }))
+    .slice(0, REPORT_LIMIT);
+}

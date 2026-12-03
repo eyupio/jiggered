@@ -249,3 +249,46 @@
 .finding button {
   justify-self: start;
 }
+.finding-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.finding-feedback [aria-pressed="true"] {
+  font-weight: 600;
+  text-decoration: underline;
+}
+.hidden-findings ul,
+.report-list {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.hidden-findings li,
+.report-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.hidden-findings li > span,
+.report-list li > span {
+  flex: 1 1 0;
+  min-width: 8rem;
+}
+.saved-reports {
+  margin-top: var(--space-4);
+}
+.saved-reports h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+}
+.report-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}

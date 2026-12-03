@@ -3,6 +3,7 @@
 import { addDays, capOf, used } from "./model.js";
 import { planComparison } from "./planner-model.js";
 import { energyAmount } from "./energy-theme.js";
+import { patchSettings } from "./util.js";
 
 export const MIN_DAYS = 5; // each side of a comparison needs this many days before it is shown
 
@@ -39,6 +40,7 @@ export function findings(days, docs, S, today, theme = "points") {
   if (sleep)
     out.push({
       id: "sleep",
+      key: "sleep",
       lens: "sleep",
       ...sleep,
       title: `${sleep.a} of ${sleep.n} days with Poor sleep were Amber or Red`,
@@ -61,6 +63,7 @@ export function findings(days, docs, S, today, theme = "points") {
   if (activity)
     out.push({
       id: "activity",
+      key: "activity:" + activity.name,
       lens: activity.name,
       ...activity.r,
       title: `${activity.r.a} of ${activity.r.n} days with ${activity.name} went over their Allowance`,
@@ -79,6 +82,7 @@ export function findings(days, docs, S, today, theme = "points") {
   if (runs)
     out.push({
       id: "runs",
+      key: "runs",
       ...runs,
       title: `${runs.a} of ${runs.n} days after two days over Allowance were Amber or Red`,
       say: `On other checked-in days, ${runs.b} of ${runs.m}.`,
@@ -99,6 +103,7 @@ export function findings(days, docs, S, today, theme = "points") {
         ahead = (index - new Date(today + "T12:00:00Z").getUTCDay() + 7) % 7 || 7;
       out.push({
         id: "weekday",
+        key: "weekday:" + index,
         ...r,
         title: `${r.a} of ${r.n} ${name}s were Amber or Red`,
         say: `On other days of the week, ${r.b} of ${r.m}.`,
@@ -123,6 +128,7 @@ export function findings(days, docs, S, today, theme = "points") {
   if (plans.completed >= MIN_DAYS)
     out.push({
       id: "plans",
+      key: "plans",
       strength: 0,
       title:
         plans.actual === plans.estimated
@@ -146,6 +152,7 @@ export function findings(days, docs, S, today, theme = "points") {
   if (top && top[1].count >= MIN_DAYS)
     out.push({
       id: "recovery",
+      key: "recovery:" + top[0],
       strength: 0,
       title: `${top[0]} gave back ${energyAmount(top[1].total, theme)} over ${top[1].count} entries`,
       say: `Your most-used Recovery in this period.`,
@@ -164,4 +171,29 @@ export function followStep(ctx, go) {
   else if (where === "dashboard") ctx.openLens(arg);
   else if (where === "settings") ctx.editSettings(arg);
   else ctx.go(where);
+}
+
+// The person's answers, kept in their settings as { [finding key]: "useful" | "hidden" }.
+// Hidden findings are set aside (and can be brought back); useful ones come first, otherwise in their own order.
+export function arrange(list, feedback) {
+  const fb = feedback && typeof feedback === "object" && !Array.isArray(feedback) ? feedback : {};
+  return {
+    shown: list
+      .filter((f) => fb[f.key] !== "hidden")
+      .sort((a, b) => (fb[b.key] === "useful") - (fb[a.key] === "useful")),
+    hidden: list.filter((f) => fb[f.key] === "hidden"),
+  };
+}
+// The Dashboard filter a finding belongs to, and back.
+export const lensKey = (lens) =>
+  lens === "sleep"
+    ? "sleep"
+    : ["over", "episodes", "all"].includes(lens)
+      ? null
+      : "activity:" + lens;
+
+// Record "useful" or "hidden" for a finding; "" takes the answer back.
+export function setFeedback(ctx, key, value) {
+  const { [key]: _old, ...rest } = ctx.store.view("settings")?.findingFeedback || {};
+  return patchSettings(ctx, "findingFeedback", value ? { ...rest, [key]: value } : rest);
 }
