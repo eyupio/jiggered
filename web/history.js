@@ -36,6 +36,7 @@ import {
   appointmentStart,
   savedReports,
   REPORT_LIMIT,
+  SUMMARY_CHOICES,
 } from "./history-model.js";
 import { chartMarkup, connectCharts } from "./history-charts.js";
 import { normaliseProfile } from "./profile.js";
@@ -301,7 +302,7 @@ export function init(ctx) {
     $("summary-preview").hidden = !$("summary-preview").hidden;
     updatePreview();
   });
-  for (const id of ["sum-focus", "sum-notes", "sum-activities"])
+  for (const id of ["sum-focus", "sum-notes", "sum-activities", "sum-findings"])
     $(id).addEventListener("change", () => {
       renderSharing();
     });
@@ -309,6 +310,7 @@ export function init(ctx) {
     ["notes", "sum-notes"],
     ["focus", "sum-focus"],
     ["activities", "sum-activities"],
+    ["findings", "sum-findings"],
   ])
     if (typeof saved.summary?.[name] === "boolean") $(id).checked = saved.summary[name];
   $("summary-preview").hidden = saved.summary?.preview !== true;
@@ -424,6 +426,15 @@ export function init(ctx) {
     const active = activeFilters();
     const counts = appointmentCounts(sm);
     const highlights = $("sum-highlights").value.trim();
+    // Findings compare every day in the period, so they are left out while check-in or search filters narrow it.
+    const narrowed = !!(filters().status || filters().query.trim()),
+      found =
+        $("sum-findings").checked && !narrowed
+          ? arrange(
+              findings(sm.days, ctx.store.all(), S, ctx.today(), themeOf(ctx)),
+              ctx.store.view("settings")?.findingFeedback,
+            ).shown
+          : [];
     const list = (pairs) =>
       pairs.length ? pairs.map(([n, c]) => `${n} (${c})`).join(", ") : "none recorded";
     // "Most often" only means something for things that happened more than once.
@@ -442,6 +453,7 @@ export function init(ctx) {
       ${active.length ? html`<p><b>Filters:</b> ${active.join(" · ")}. Check-in filters apply to days; symptom and ongoing filters apply to episodes.</p>` : ""}
       ${focus() && $("sum-focus").checked ? html`<p><b>What I'm tracking:</b> ${focus()}</p>` : ""}
       ${highlights ? html`<h2>What I want to discuss</h2><p class="summary-highlight">${highlights}</p>` : ""}
+      ${found.length ? html`<h2>What the record shows</h2><ul>${found.map((f) => html`<li><b>${f.title}.</b> ${f.say}</li>`)}</ul><p>These compare days in this record with each other. They need at least 5 days on each side and describe patterns, not causes.</p>` : ""}
       <h2>Recorded symptom days</h2>
       <p>${plural(counts.observed, "day")} with an Episode time recorded · ${plural(counts.symptomFree, "day")} marked symptom-free · ${plural(counts.unknown, "day")} without a symptom observation.</p>
       <p>Episodes that overlap the period count once, including ones that began earlier. Only dates with a recorded start, capture or end in the period count as observed. Dates in between remain unknown unless separately recorded.</p>
@@ -501,7 +513,7 @@ export function init(ctx) {
     const list = stored();
     setHTML(
       $("report-list"),
-      html`${list.length ? html`<ul class="report-list">${list.map((r) => html`<li><span>${r.name}</span><button type="button" class="secondary small" data-report-open="${r.id}">Open</button><button type="button" class="x" data-report-remove="${r.id}" aria-label="Remove ${r.name}">Remove</button></li>`)}</ul>` : html`<p class="meta">Save this period and these filters to come back to them, for example before an appointment.</p>`}`,
+      html`${list.length ? html`<ul class="report-list">${list.map((r) => html`<li><span>${r.name}</span><button type="button" class="secondary small" data-report-open="${r.id}">Open</button><button type="button" class="secondary small" data-report-open="${r.id}" data-prepare>Prepare</button><button type="button" class="x" data-report-remove="${r.id}" aria-label="Remove ${r.name}">Remove</button></li>`)}</ul>` : html`<p class="meta">Save this period and these filters to come back to them, for example before an appointment.</p>`}`,
     );
   }
   $("saved-reports").addEventListener("submit", (e) => {
@@ -514,7 +526,15 @@ export function init(ctx) {
       return ctx.toast(`You can keep ${REPORT_LIMIT} saved reports. Remove one first.`);
     const saved = saveReports((next) => {
       for (const r of same) delete next[r.id];
-      next[uid()] = { name, range: rangeMode, ...filters() };
+      next[uid()] = {
+        name,
+        range: rangeMode,
+        ...filters(),
+        summary: {
+          discuss: $("sum-highlights").value.trim(),
+          ...Object.fromEntries(SUMMARY_CHOICES.map((k) => [k, $("sum-" + k).checked])),
+        },
+      };
     });
     if (!saved) return ctx.toast("This tab can't save changes right now.");
     renderReports();
@@ -541,11 +561,14 @@ export function init(ctx) {
     $("hist-status").value = r.status;
     $("hist-query").value = r.query;
     $("hist-ongoing").checked = r.ongoing;
+    $("sum-highlights").value = r.summary.discuss;
+    for (const k of SUMMARY_CHOICES) $("sum-" + k).checked = r.summary[k];
     $("hist-symptom").value = ""; // a report with no symptom filter clears the one showing
     restoredSymptom = r.symptom;
     shown = episodesShown = PAGE;
     render();
-    ctx.toast(`Opened “${r.name}”.`);
+    if (open.hasAttribute("data-prepare")) $("history-prepare").click();
+    else ctx.toast(`Opened “${r.name}”.`);
   });
 
   function render() {
@@ -856,6 +879,7 @@ export function init(ctx) {
       matrix: matrix.snapshot(),
       summary: {
         activities: $("sum-activities").checked,
+        findings: $("sum-findings").checked,
         notes: $("sum-notes").checked,
         focus: $("sum-focus").checked,
         excluded: [...excluded],

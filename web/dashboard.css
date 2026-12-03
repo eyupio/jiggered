@@ -778,7 +778,41 @@
 #dashboard-panel {
   display: grid;
   gap: var(--space-4);
-  max-width: 720px;
+  align-items: start;
+}
+/* Tablet: the two answers side by side above the record. */
+@media (min-width: 720px) {
+  .dash-answers {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  }
+}
+/* Desktop: the answers in a column on the left, the record filling the rest. */
+@media (min-width: 1100px) {
+  #dashboard-panel {
+    grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
+    grid-template-areas:
+      "answers record"
+      "ongoing record";
+    grid-template-rows: auto 1fr;
+  }
+  #dash-answers {
+    grid-area: answers;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dash-record {
+    grid-area: record;
+  }
+  #dash-ongoing {
+    grid-area: ongoing;
+  }
+  /* An open answer stands alone: the record is hidden, so it takes the whole row. */
+  #dash-answers:has(.dash-detail) {
+    grid-column: 1 / -1;
+    grid-row: 1 / -1;
+  }
+  .dash-grid {
+    max-width: 560px;
+  }
 }
 .dash-answers {
   display: grid;
