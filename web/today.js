@@ -602,7 +602,13 @@ export function init(ctx) {
     maximiseButton = $("today-timeline-maximise");
   let timelineArgs = null,
     maximised = false,
+    closing = false,
     savedScrollY = 0;
+  // Overdrive: the view settles in and releases out, and the now line breathes (CSS). Both are motion-only, so
+  // reduced motion leaves the same view it had before.
+  const mayAnimate = () =>
+    typeof timeline.animate === "function" &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches;
   // It starts closed on a phone so the activity tiles follow the check-in; a wide screen may open it once there is
   // something to draw.
   let timelineTouched = false;
@@ -629,9 +635,32 @@ export function init(ctx) {
     maximiseButton.textContent = "Exit";
     maximiseButton.setAttribute("aria-label", "Exit the maximised timeline view");
     maximiseButton.focus({ preventScroll: true });
+    if (mayAnimate())
+      timeline.animate(
+        [
+          { opacity: 0, transform: "translateY(6px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 220, easing: "cubic-bezier(0.2, 0.6, 0.2, 1)" },
+      );
   }
   function exitMaximised({ focus = true } = {}) {
-    if (!maximised) return;
+    if (!maximised || closing) return;
+    if (!mayAnimate()) return finishExit(focus);
+    closing = true;
+    const release = timeline.animate(
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: "translateY(6px)" },
+      ],
+      { duration: 160, easing: "ease-in" },
+    );
+    release.onfinish = release.oncancel = () => {
+      closing = false;
+      finishExit(focus);
+    };
+  }
+  function finishExit(focus) {
     maximised = false;
     timeline.classList.remove("is-maximised");
     timeline.removeAttribute("role");

@@ -991,6 +991,13 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
       find = (id) => docs["d-" + today].body.entries.find((e) => e.id === id);
     await control.scrollIntoViewIfNeeded();
     const before = await page.evaluate(() => scrollY);
+    assert.equal(
+      await page
+        .locator(`${T} .cal-now`)
+        .evaluate((el) => getComputedStyle(el, "::after").animationName),
+      "none",
+      "the overdrive moment is confined to the maximised view",
+    );
     await control.click();
     assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), true);
     assert.equal(await panel.getAttribute("role"), "dialog");
@@ -1033,6 +1040,19 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
       "the page behind does not scroll",
     );
 
+    // Overdrive: the now dot breathes only in the maximised view, and stops when motion is not wanted.
+    const nowRing = () =>
+      page.locator(`${T} .cal-now`).evaluate((el) => getComputedStyle(el, "::after").animationName);
+    assert.equal(await nowRing(), "now-breathe", "the now dot breathes in the maximised view");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(
+      await page.locator(`${T} .cal-now`).evaluate((el) => getComputedStyle(el, "::after").display),
+      "none",
+      "the overdrive motion is off under reduced motion",
+    );
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    assert.equal(await nowRing(), "now-breathe");
+
     // A keyboard move works on the same board, and the maximised state survives the repaint.
     await block(page, "log:l1", T).focus();
     await page.keyboard.press("ArrowDown");
@@ -1055,8 +1075,14 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
       "focus returns to the block the form came from",
     );
 
+    const exit = () =>
+      page.waitForFunction(
+        () => !document.querySelector("#today-timeline-panel").classList.contains("is-maximised"),
+      );
+
     // The visible Exit button gives the page back, with the same scroll position and focus on Maximise.
     await control.click();
+    await exit();
     assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), false);
     assert.equal(await panel.getAttribute("role"), null);
     assert.equal(await summary.getAttribute("aria-hidden"), null);
@@ -1072,6 +1098,7 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
     // Escape exits too.
     await control.click();
     await page.keyboard.press("Escape");
+    await exit();
     assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), false);
     assert.equal(await page.evaluate(() => document.activeElement.id), "today-timeline-maximise");
 
@@ -1134,6 +1161,9 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
     assert.deepEqual([placed.t, placed.dur], ["10:45", 120]);
 
     await control.click();
+    await page.waitForFunction(
+      () => !document.querySelector("#today-timeline-panel").classList.contains("is-maximised"),
+    );
     assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), false);
     assert.equal(await page.evaluate(() => document.activeElement.id), "today-timeline-maximise");
 

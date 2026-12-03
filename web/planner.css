@@ -887,6 +887,35 @@
   border-radius: 50%;
   background: var(--red);
 }
+/* Overdrive: in the maximised view the now dot sends out one slow, quiet ring, so the live edge of the day reads
+   without pulling attention. It is decoration only, and motion can be switched off. */
+.today-timeline-panel.is-maximised .cal-now::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--red);
+  border-radius: 50%;
+  animation: now-breathe 3.2s var(--ease) infinite;
+}
+@keyframes now-breathe {
+  0% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-timeline-panel.is-maximised .cal-now::after {
+    display: none;
+  }
+}
 .cal-chip {
   display: inline-flex;
   align-items: center;
