@@ -517,9 +517,18 @@ export function init(ctx) {
     });
   }
   // Open the form for something done from the timeline and, when it is finished, come back to the timeline.
-  let returnTo = null;
+  let returnTo = null,
+    returnKey = null,
+    returnDay = null;
   function fromTimeline(open) {
-    const y = window.scrollY;
+    const y = window.scrollY,
+      active = document.activeElement;
+    returnKey = timeline.contains(active)
+      ? (active.closest("[data-key]")?.dataset.key ?? null)
+      : null;
+    returnDay = timeline.contains(active)
+      ? (active.closest("[data-cal-day]")?.dataset.calDay ?? null)
+      : null;
     sheet.on(); // before the form opens, so focusing its first field cannot scroll the page away
     open();
     returnTo = y;
@@ -528,6 +537,14 @@ export function init(ctx) {
     if (returnTo === null) return;
     window.scrollTo({ top: returnTo });
     returnTo = null;
+    if (maximised) {
+      // The board may have been repainted while the form was open, so find the block again rather than hold the node.
+      const again =
+        (returnKey && timeline.querySelector(`[data-key="${CSS.escape(returnKey)}"]`)) ||
+        (returnDay && timeline.querySelector(`[data-cal-day="${CSS.escape(returnDay)}"]`));
+      (again || maximiseButton).focus({ preventScroll: true });
+    }
+    returnKey = returnDay = null;
   }
 
   // ---- placing an activity: pick it from the list above the timeline, then pick a time ----
@@ -571,9 +588,6 @@ export function init(ctx) {
     // into the future.
     logOne(preset);
   });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && placing !== null && !$("today-panel").hidden) setPlacing(null);
-  });
   // A mouse or pen can pick an activity up from the list; a tap still records it now.
   $("acts").addEventListener("pointerdown", (e) => {
     const tile = e.target.closest("button.act");
@@ -584,8 +598,11 @@ export function init(ctx) {
     if (preset) board.beginExternalDrag(e, { preset, dur: suggestDuration(preset.a) ?? NEW_DUR });
   });
   // A grid inside a closed disclosure cannot be measured, so it is drawn again when the disclosure is opened.
-  const timeline = $("today-timeline-panel");
-  let timelineArgs = null;
+  const timeline = $("today-timeline-panel"),
+    maximiseButton = $("today-timeline-maximise");
+  let timelineArgs = null,
+    maximised = false,
+    savedScrollY = 0;
   // It starts closed on a phone so the activity tiles follow the check-in; a wide screen may open it once there is
   // something to draw.
   let timelineTouched = false;
@@ -593,6 +610,70 @@ export function init(ctx) {
     if (timeline.open && timelineArgs) renderTimeline(...timelineArgs);
   });
   timeline.querySelector("summary")?.addEventListener("click", () => (timelineTouched = true));
+  // Maximising is the same panel and board filling the viewport, not a second timeline.
+  function maximise() {
+    if (maximised) return;
+    if (!timeline.open) timeline.open = true;
+    if (!timelineArgs) render();
+    savedScrollY = window.scrollY;
+    maximised = true;
+    timeline.classList.add("is-maximised");
+    timeline.setAttribute("role", "dialog");
+    timeline.setAttribute("aria-modal", "true");
+    timeline.setAttribute("aria-label", "Your day on a timeline");
+    const summary = timeline.querySelector("summary");
+    summary.setAttribute("aria-hidden", "true");
+    summary.setAttribute("tabindex", "-1");
+    document.documentElement.style.overflow = "hidden";
+    document.documentElement.style.overscrollBehavior = "none";
+    maximiseButton.textContent = "Exit";
+    maximiseButton.setAttribute("aria-label", "Exit the maximised timeline view");
+    maximiseButton.focus({ preventScroll: true });
+  }
+  function exitMaximised({ focus = true } = {}) {
+    if (!maximised) return;
+    maximised = false;
+    timeline.classList.remove("is-maximised");
+    timeline.removeAttribute("role");
+    timeline.removeAttribute("aria-modal");
+    timeline.removeAttribute("aria-label");
+    const summary = timeline.querySelector("summary");
+    summary.removeAttribute("aria-hidden");
+    summary.removeAttribute("tabindex");
+    document.documentElement.style.overflow = "";
+    document.documentElement.style.overscrollBehavior = "";
+    maximiseButton.textContent = "Maximise";
+    maximiseButton.setAttribute("aria-label", "Maximise the timeline view");
+    window.scrollTo({ top: savedScrollY });
+    if (focus) maximiseButton.focus({ preventScroll: true });
+  }
+  maximiseButton.addEventListener("click", () => (maximised ? exitMaximised() : maximise()));
+  const focusable =
+    'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      // The form sheet has its own Escape handler; an open form is never closed by the maximised view.
+      if (!entryForm.hidden) return;
+      if (placing !== null && !$("today-panel").hidden) return setPlacing(null);
+      if (maximised) exitMaximised();
+      return;
+    }
+    if (e.key !== "Tab" || !maximised || !entryForm.hidden) return;
+    const items = [...timeline.querySelectorAll(focusable)].filter(
+      (el) => el.offsetParent !== null && el.tabIndex >= 0,
+    );
+    if (!items.length) return;
+    const first = items[0],
+      last = items[items.length - 1],
+      inside = timeline.contains(document.activeElement);
+    if (e.shiftKey && (document.activeElement === first || !inside)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
   function renderTimeline(d, S, left) {
     timelineArgs = [d, S, left];
     const k = key(),
@@ -1217,6 +1298,9 @@ export function init(ctx) {
     show() {
       if (entryForm.hidden) restoreDraft();
       render();
+    },
+    hide() {
+      exitMaximised({ focus: false });
     },
   };
 }
