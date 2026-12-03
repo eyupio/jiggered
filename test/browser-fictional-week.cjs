@@ -581,6 +581,9 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
   const tabs = await phone.locator("#tabs").boundingBox();
   assert.ok(nextCommitment && tabs && nextCommitment.y + nextCommitment.height < tabs.y);
   await harness.screenshot(phone, "stage4-both-enlarged-phone.png");
+  // Scroll the tab bar itself first: with the Dashboard tab added, History starts past its edge, and Playwright would
+  // otherwise pan the whole phone screen sideways to reach it (the header is wider than 320px at 200% text).
+  await phone.locator("#tabs").evaluate((bar) => (bar.scrollLeft = bar.scrollWidth));
   await phone.locator("#t-history").press("Enter");
   if ((await section.getAttribute("open")) == null) await section.locator("summary").press("Enter");
   await phone.locator(`#eps [data-id="${captureId}"].edit`).press("Enter");

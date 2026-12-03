@@ -19,7 +19,8 @@ import {
   PURGE_KEY,
 } from "./device.js";
 import { createStore } from "./sync.js";
-import { normaliseSettings, resolveSettings, DEFAULTS, dkey } from "./model.js";
+import { normaliseSettings, resolveSettings, DEFAULTS, dkey, isDayId } from "./model.js";
+import * as dashboardView from "./dashboard.js";
 import * as todayView from "./today.js";
 import * as planView from "./planner.js";
 import * as episodesView from "./episodes.js";
@@ -362,7 +363,7 @@ function fatal(text, { retry = false } = {}) {
     go,
     tab: () => active, // the tab on screen, for a form that wants to say where "back" goes
     back() {
-      go(views[beforeHelp] && beforeHelp !== "help" ? beforeHelp : "today");
+      go(views[beforeHelp] && beforeHelp !== "help" ? beforeHelp : "dashboard");
     },
     leave: toSignIn,
     openHistoryPeriod(from, to) {
@@ -410,6 +411,7 @@ function fatal(text, { retry = false } = {}) {
   });
   const tooltips = initTooltips(ctx);
   const views = {
+    dashboard: dashboardView.init(ctx),
     today: todayView.init(ctx),
     plan: planView.init(ctx),
     episode: episodesView.init(ctx),
@@ -420,8 +422,8 @@ function fatal(text, { retry = false } = {}) {
   };
 
   const scrolls = { ...ui.get("nav").scrolls };
-  let active = "today",
-    beforeHelp = "today";
+  let active = "dashboard",
+    beforeHelp = "dashboard";
   function positionDefaultsOffer() {
     const offer = $("defaults-notice"),
       today = $("today-panel"),
@@ -434,7 +436,7 @@ function fatal(text, { retry = false } = {}) {
   function go(tab) {
     if (tab === "help" && active !== "help") beforeHelp = active;
     if (ready && tab !== active) saveNav();
-    if (!Object.hasOwn(views, tab)) tab = "today"; // e.g. someone who has stopped being an admin
+    if (!Object.hasOwn(views, tab)) tab = "dashboard"; // e.g. someone who has stopped being an admin
     if (tab !== active && views[active] && views[active].hide) views[active].hide();
     tooltips.hide();
     active = tab;
@@ -461,14 +463,22 @@ function fatal(text, { retry = false } = {}) {
     const shown = views[tab].show();
     positionDefaultsOffer();
     ui.details($(tab + "-panel"), true);
-    $("t-" + tab)?.scrollIntoView({ block: "nearest", inline: "nearest" }); // Help has no tab of its own // on a narrow phone the tab bar scrolls sideways
+    // On a narrow phone the tab bar scrolls sideways. Scroll only the bar: scrollIntoView would also shift the page.
+    const button = $("t-" + tab),
+      bar = $("tabs"); // Help has no tab of its own
+    if (button) {
+      const b = button.getBoundingClientRect(),
+        n = bar.getBoundingClientRect();
+      if (b.left < n.left) bar.scrollLeft -= n.left - b.left;
+      else if (b.right > n.right) bar.scrollLeft += b.right - n.right;
+    }
     scrollTo(0, Math.max(0, Number(scrolls[tab]) || 0));
     return shown;
   }
   $("brand-home").addEventListener("click", (e) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    go("today");
+    go("dashboard");
   });
   const renderActive = () => {
     accountView.identity(ctx);
@@ -584,7 +594,7 @@ function fatal(text, { retry = false } = {}) {
         const open = active === "admin";
         views.admin.destroy();
         delete views.admin;
-        if (open) go("today");
+        if (open) go("dashboard");
       }
     }));
 
@@ -855,7 +865,10 @@ function fatal(text, { retry = false } = {}) {
       ? t
       : savedNav && Object.hasOwn(views, savedNav.tab)
         ? savedNav.tab
-        : "today";
+        : // Someone with no Days yet starts on Today, where setting up and the first Check-in happen.
+          Object.keys(store.all()).some(isDayId)
+          ? "dashboard"
+          : "today";
   }; // after the Admin tab is mounted
   function hashTab() {
     try {
@@ -894,7 +907,7 @@ function fatal(text, { retry = false } = {}) {
       savedNav.day < ctx.today()
     )
       views.today.open(savedNav.day);
-    beforeHelp = Object.hasOwn(views, savedNav.beforeHelp) ? savedNav.beforeHelp : "today";
+    beforeHelp = Object.hasOwn(views, savedNav.beforeHelp) ? savedNav.beforeHelp : "dashboard";
     scrollTo(0, Math.max(0, Number(savedNav.y) || 0));
   }
 

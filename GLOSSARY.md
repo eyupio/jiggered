@@ -246,6 +246,10 @@ _Avoid_: Root, owner
 
 ### History
 
+**Dashboard**:
+The first tab. It answers three questions from a person's own records: what they have today, what is coming up, and what their record has shown over the last 12 weeks. A comparison it shows describes the record and is never presented as a cause.
+_Avoid_: Overview, home, summary (Summary is the printable report)
+
 **Period**:
 The span of dates a History view or Summary covers.
 _Avoid_: Range, window

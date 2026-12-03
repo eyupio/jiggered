@@ -410,6 +410,36 @@ runBrowser({ name: "today", portEnv: "JIGGERED_TODAY_PORT" }, async (harness) =>
     "History",
     "view heading survives a direct reload",
   );
+  // The Dashboard: three answers, the 12-week grid with its filters, and steps into the tabs that do the work.
+  await page.locator("#t-dashboard").click();
+  assert.equal(await page.locator("#view-heading").textContent(), "Where things stand.");
+  assert.equal(await page.locator("#dash-answers [data-card]").count(), 2);
+  const gridDays = await page.evaluate(() => {
+    const now = new Date();
+    return 7 * 11 + ((now.getDay() + 6) % 7) + 1; // 11 whole weeks, then this week up to today
+  });
+  assert.equal(await page.locator("#dash-weeks .dash-day").count(), gridDays);
+  assert.equal(await page.locator("#dash-weeks .dash-day.is-today").count(), 1);
+  await page.locator('[data-lens="all"]').click();
+  assert.equal(await page.locator('[data-lens="all"]').getAttribute("aria-checked"), "true");
+  assert.match(
+    await page.locator("#dash-finding").textContent(),
+    /Not enough days yet|checked-in days/,
+  );
+  await page.locator("#dash-weeks .dash-day.is-today").click();
+  assert.match(await page.locator("#dash-daynote").textContent(), /Open this day/);
+  await page.locator('[data-dash-open="today"]').click();
+  await page.locator("[data-dash-back]").waitFor();
+  assert.ok(await page.locator("[data-dash-back]").evaluate((b) => b === document.activeElement));
+  assert.equal(await page.locator(".dash-record").isVisible(), false, "the detail stands alone");
+  await page.keyboard.press("Escape");
+  await page.locator('[data-dash-open="today"]').waitFor();
+  assert.ok(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    "the Dashboard fits the phone",
+  );
+  await page.locator('[data-card="today"] [data-dash-go]').click();
+  assert.ok(["today", "plan"].includes(await page.evaluate(() => document.body.dataset.view)));
   await page.emulateMedia({ reducedMotion: "reduce" });
   assert.equal(
     await page
@@ -419,7 +449,7 @@ runBrowser({ name: "today", portEnv: "JIGGERED_TODAY_PORT" }, async (harness) =>
   );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: Today: checklist, check-in/Undo, groups, activity controls, energy ring, per-entry pills/edit/remove/Undo, duplicate names, past days, mobile/dark layouts, view headings and reduced motion",
+    "PASS: Today: checklist, check-in/Undo, groups, activity controls, energy ring, per-entry pills/edit/remove/Undo, duplicate names, past days, mobile/dark layouts, view headings, the Dashboard and reduced motion",
   );
 }).catch((error) => {
   console.error(error);

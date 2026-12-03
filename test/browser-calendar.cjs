@@ -101,7 +101,7 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
     });
     const page = await context.newPage();
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto("http://localhost:18759/");
+    await page.goto("http://localhost:18759/#today"); // the Dashboard opens first once there are Days
     await page.locator("#acts .act, #acts button.act").first().waitFor();
     await page.locator("#t-" + tab).click();
     // On a phone Today's timeline starts closed, so wait for it to be drawn, not for it to be seen.

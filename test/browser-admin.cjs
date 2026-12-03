@@ -188,8 +188,8 @@ runBrowser(
       await page.locator("#admin-tab-people").click();
     }
     await page.locator("#brand-home").click();
-    assert.equal(await page.locator("#t-today").getAttribute("aria-selected"), "true");
-    assert.equal(await page.locator("#today-panel").isVisible(), true);
+    assert.equal(await page.locator("#t-dashboard").getAttribute("aria-selected"), "true");
+    assert.equal(await page.locator("#dashboard-panel").isVisible(), true);
     await page.locator("#t-admin").click();
     assert.equal(await page.locator("#admin-tab-people").getAttribute("aria-selected"), "true");
     assert.deepEqual(errors, []);
