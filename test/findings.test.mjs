@@ -102,9 +102,8 @@ test("hidden findings are set aside and useful ones come first", async () => {
 
 test("saved reports are checked when read", async () => {
   const { savedReports } = await import("../web/history-model.js");
-  const [r, ...rest] = savedReports([
-    {
-      id: "r1",
+  const [r, ...rest] = savedReports({
+    r1: {
       name: "  Before my GP appointment ",
       range: "custom",
       from: "2026-10-01",
@@ -112,10 +111,9 @@ test("saved reports are checked when read", async () => {
       status: "blue",
       query: "shop",
     },
-    { id: "r2", name: "" },
-    "junk",
-    { name: "no id" },
-  ]);
+    r2: { name: "" },
+    r3: "junk",
+  });
   assert.equal(rest.length, 0);
   assert.deepEqual(r, {
     id: "r1",
@@ -128,6 +126,7 @@ test("saved reports are checked when read", async () => {
     ongoing: false,
     query: "shop",
   });
-  assert.equal(savedReports([{ id: "x", name: "A", range: "999" }])[0].range, "30");
+  assert.equal(savedReports({ x: { name: "A", range: "999" } })[0].range, "30");
   assert.deepEqual(savedReports(null), []);
+  assert.deepEqual(savedReports([{ id: "a", name: "A" }]), []);
 });

@@ -380,6 +380,17 @@ export const gapSignature = (gap) =>
     .sort()
     .join("|");
 
+// Settings maps edited one key at a time (finding answers, saved reports by id): two devices' edits to different keys
+// both survive, so neither lands in Held changes.
+const KEYED = ["findingFeedback", "reports"];
+function mergeKeyed(current, before, mine) {
+  const out = { ...(current && typeof current === "object" ? current : {}) };
+  for (const name of new Set([...Object.keys(mine), ...Object.keys(before || {})]))
+    if (!equal(mine[name], before?.[name]))
+      if (mine[name] === undefined) delete out[name];
+      else out[name] = mine[name];
+  return out;
+}
 export function operationConflicts(op, body) {
   if (op.type === "createEpisode" && body && body.capturedAt !== op.arg.capturedAt)
     return ["episode identity"];
@@ -396,7 +407,9 @@ export function operationConflicts(op, body) {
     );
   }
   const GROUPS = ["symptomGroups", "triggerGroups"];
-  const fields = Object.keys(op.arg).filter((k) => k !== "activities" && !GROUPS.includes(k));
+  const fields = Object.keys(op.arg).filter(
+    (k) => k !== "activities" && !GROUPS.includes(k) && !KEYED.includes(k),
+  );
   // A settings field the server copy has never had (an older account) can't have been changed by anyone else.
   const conflicts = fields.filter(
     (k) =>
@@ -404,6 +417,18 @@ export function operationConflicts(op, body) {
       !equal(body[k], op.before[k]) &&
       !equal(body[k], op.arg[k]),
   );
+  // Keyed maps conflict only where both copies changed the same key differently.
+  for (const k of KEYED)
+    if (op.type === "settingsPatch" && op.arg[k])
+      for (const name of new Set([...Object.keys(op.arg[k]), ...Object.keys(op.before[k] || {})])) {
+        const mine = op.arg[k][name],
+          was = op.before[k]?.[name],
+          now = body[k]?.[name];
+        if (!equal(mine, was) && !equal(now, was) && !equal(now, mine)) {
+          conflicts.push(k);
+          break;
+        }
+      }
   // Group maps are compared name by name: a name the stored copy doesn't list is unchanged, not a conflict.
   for (const k of GROUPS)
     if (op.type === "settingsPatch" && op.arg[k]) {
@@ -547,6 +572,8 @@ export function applyOp(op, body) {
   if (op.type === "planMove") return applyPlanMove(op, body, op.id);
   if (op.type === "settingsPatch") {
     const { activities, ...fields } = op.arg;
+    for (const k of KEYED)
+      if (fields[k]) fields[k] = mergeKeyed(body?.[k], op.before?.[k], fields[k]);
     return {
       ...(body || {}),
       ...fields,

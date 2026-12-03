@@ -176,6 +176,12 @@ export function init(ctx) {
       if (!setFeedback(ctx, answer.dataset.key, value))
         return ctx.toast("This tab can't save changes right now.");
       render();
+      // The redraw replaced the button; keep the keyboard on the same finding, or on the heading once it has gone.
+      (
+        $("history-insights").querySelector(
+          `[data-key="${CSS.escape(answer.dataset.key)}"][data-feedback="${value || "useful"}"]`,
+        ) || $("findings-title")
+      ).focus({ preventScroll: true });
       if (value === "hidden") ctx.toast("Hidden. You can bring it back under Hidden findings.");
       return;
     }
@@ -483,9 +489,16 @@ export function init(ctx) {
     if (!$("history-panel").hidden) render();
   });
   // Saved reports: the period and filters under a name, kept in the settings document.
-  const reports = () => savedReports(ctx.store.view("settings")?.reports);
+  const stored = () => savedReports(ctx.store.view("settings")?.reports);
+  // Edits start from the stored map so only the report changed counts as changed.
+  const saveReports = (change) => {
+    const raw = ctx.store.view("settings")?.reports,
+      next = { ...(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) };
+    change(next);
+    return patchSettings(ctx, "reports", next);
+  };
   function renderReports() {
-    const list = reports();
+    const list = stored();
     setHTML(
       $("report-list"),
       html`${list.length ? html`<ul class="report-list">${list.map((r) => html`<li><span>${r.name}</span><button type="button" class="secondary small" data-report-open="${r.id}">Open</button><button type="button" class="x" data-report-remove="${r.id}" aria-label="Remove ${r.name}">Remove</button></li>`)}</ul>` : html`<p class="meta">Save this period and these filters to come back to them, for example before an appointment.</p>`}`,
@@ -496,12 +509,14 @@ export function init(ctx) {
     flushSearch();
     const name = $("report-name").value.trim();
     if (!name) return;
-    const rest = reports().filter((r) => r.name !== name); // the same name replaces the older report
-    if (rest.length >= REPORT_LIMIT)
+    const same = stored().filter((r) => r.name === name); // the same name replaces the older report
+    if (stored().length - same.length >= REPORT_LIMIT)
       return ctx.toast(`You can keep ${REPORT_LIMIT} saved reports. Remove one first.`);
-    const report = { id: uid(), name, range: rangeMode, ...filters() };
-    if (!patchSettings(ctx, "reports", [...rest, report]))
-      return ctx.toast("This tab can't save changes right now.");
+    const saved = saveReports((next) => {
+      for (const r of same) delete next[r.id];
+      next[uid()] = { name, range: rangeMode, ...filters() };
+    });
+    if (!saved) return ctx.toast("This tab can't save changes right now.");
     renderReports();
     $("report-name").value = "";
     ctx.toast(`Saved “${name}”.`);
@@ -510,13 +525,12 @@ export function init(ctx) {
     const open = e.target.closest("[data-report-open]"),
       remove = e.target.closest("[data-report-remove]");
     if (remove) {
-      const kept = reports().filter((r) => r.id !== remove.dataset.reportRemove);
-      if (!patchSettings(ctx, "reports", kept))
+      if (!saveReports((next) => delete next[remove.dataset.reportRemove]))
         return ctx.toast("This tab can't save changes right now.");
       renderReports();
       $("report-name").focus();
     }
-    const r = open && reports().find((x) => x.id === open.dataset.reportOpen);
+    const r = open && stored().find((x) => x.id === open.dataset.reportOpen);
     if (!r) return;
     initialised = true;
     if (r.range === "custom") {
@@ -527,6 +541,7 @@ export function init(ctx) {
     $("hist-status").value = r.status;
     $("hist-query").value = r.query;
     $("hist-ongoing").checked = r.ongoing;
+    $("hist-symptom").value = ""; // a report with no symptom filter clears the one showing
     restoredSymptom = r.symptom;
     shown = episodesShown = PAGE;
     render();
@@ -779,7 +794,7 @@ export function init(ctx) {
     const { metrics: m, weekdays, activities } = data;
     // With almost nothing to go on, a short note replaces the cards that would otherwise push the records far down.
     if (m.checked < 3 && m.logged < 3 && m.episodes < 3) {
-      setHTML(
+      setStable(
         $("history-insights"),
         html`<p class="empty">Patterns need at least a few check-ins, activity days or episodes in this view. Keep recording what matters to you, then return here when you want a closer look.</p>`,
       );
@@ -810,10 +825,11 @@ export function init(ctx) {
       );
     const answers = (f) =>
       html`<div class="finding-feedback" role="group" aria-label="Is this finding useful?"><button type="button" class="x" data-feedback="useful" data-key="${f.key}" aria-pressed="${feedback[f.key] === "useful"}">Useful</button><button type="button" class="x" data-feedback="hidden" data-key="${f.key}" aria-pressed="false">Not for me</button></div>`;
-    setHTML(
+    // Unchanged markup is left alone, so a background re-render keeps focus on the answer just pressed.
+    setStable(
       $("history-insights"),
       html`<p class="hint insights-note">Descriptions of your log, rather than explanations of why symptoms happen. Missing days and changes in logging affect the picture.</p>
-      <section class="findings" aria-labelledby="findings-title"><h3 id="findings-title">What your record shows</h3>${found.length ? html`<ul class="finding-list">${found.map((f) => html`<li class="insight-card finding"><h4>${f.title}</h4><p class="meta">${f.say}</p><button type="button" class="secondary small" data-finding-go="${f.step[1]}">${f.step[0]}</button>${answers(f)}</li>`)}</ul>` : html`<p class="meta">${narrowed ? "Findings compare every day in the period. Clear the check-in and search filters to see them." : "Findings appear once a comparison has at least 5 days on each side. A missing Poor-sleep flag doesn't necessarily mean good sleep."}</p>`}${hidden.length ? html`<details class="hidden-findings"><summary>Hidden findings (${hidden.length})</summary><ul>${hidden.map((f) => html`<li><span>${f.title}</span><button type="button" class="x" data-feedback="" data-key="${f.key}" aria-pressed="true">Show again</button></li>`)}</ul></details>` : ""}</section>
+      <section class="findings" aria-labelledby="findings-title"><h3 id="findings-title" tabindex="-1">What your record shows</h3>${found.length ? html`<ul class="finding-list">${found.map((f) => html`<li class="insight-card finding"><h4>${f.title}</h4><p class="meta">${f.say}</p><button type="button" class="secondary small" data-finding-go="${f.step[1]}">${f.step[0]}</button>${answers(f)}</li>`)}</ul>` : html`<p class="meta">${narrowed ? "Findings compare every day in the period. Clear the check-in and search filters to see them." : "Findings appear once a comparison has at least 5 days on each side. A missing Poor-sleep flag doesn't necessarily mean good sleep."}</p>`}${hidden.length ? html`<details class="hidden-findings"><summary>Hidden findings (${hidden.length})</summary><ul>${hidden.map((f) => html`<li><span>${f.title}</span><button type="button" class="x" data-feedback="" data-key="${f.key}" aria-pressed="true">Show again</button></li>`)}</ul></details>` : ""}</section>
       <div class="patterns-grid">
       <article class="insight-card"><span class="label">Day of the week</span><h3>${allWeekdays ? "Amber or red days, by weekday" : "A little more history helps"}</h3>${allWeekdays ? html`<ul class="pattern-ranking">${weekdays.map((w) => html`<li><span class="pattern-row"><span>${dayName(w)}</span><b>${w.bad} of ${w.checked}</b></span><meter min="0" max="${w.checked}" value="${w.bad}" aria-label="${dayName(w)}: amber or red on ${w.bad} of ${w.checked} checked-in days"></meter></li>`)}</ul><p class="hint">With this few days each, a higher weekday is often chance.</p>` : html`<p class="meta">Weekdays are compared once each has at least 4 check-ins (${enoughWeekdays} of 7 so far).</p>`}</article>
       <article class="insight-card"><span class="label">Most noticed</span><h3>${noticed.length || !data.topSymptoms.length ? "Symptoms in your episodes" : "Recorded once"}</h3>${ranking(noticed.length ? noticed : data.topSymptoms, "symptom")}<p class="hint">Each symptom counts once per episode. Tap to filter.</p></article>

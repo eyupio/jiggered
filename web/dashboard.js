@@ -1,6 +1,7 @@
 // The Dashboard tab: three plain questions, each with one figure, one sentence and one next step.
 // It only reads; every action opens the tab that does the work (Today, Plan, History, Episode).
 import { $, html, setHTML, fmtDay } from "./util.js";
+import { setStable } from "./planner.js";
 import { energyWords, energyAmount, themeOf } from "./energy-theme.js";
 import { describeCalendarDay, summariseCalendarDay } from "./history-matrix.js";
 import { renderOngoing } from "./episodes.js";
@@ -301,7 +302,7 @@ export function init(ctx) {
     }
     const lead = parseInt(f.figure, 10),
       key = !f.thin && lensKey(lens);
-    setHTML(
+    setStable(
       $("dash-finding"),
       f.thin
         ? html`<p class="dash-answer"><b>Not enough days yet.</b></p><p class="dash-say">${lens === "all" || lens === "over" ? "Check in and log activities on a few more days, and this fills in." : `This needs at least 5 matching days and 5 others to compare. There ${f.count === 1 ? "is 1" : `are ${f.count}`} so far; the grid still shows them.`}</p>`
@@ -362,6 +363,11 @@ export function init(ctx) {
         ctx.toast("Hidden from your Dashboard. You can bring it back in History.");
         renderGrid();
       } else applyLens(false);
+      // The redraw replaced the button: keep the keyboard on the answer, or on the filter now showing.
+      (
+        (value !== "hidden" && $("dash-finding").querySelector('[data-feedback="useful"]')) ||
+        (LENSES.includes(lens) ? panel.querySelector(`[data-lens="${lens}"]`) : $("dash-activity"))
+      ).focus({ preventScroll: true });
     }
     if (open) openCard(open.dataset.dashOpen);
     if (e.target.closest("[data-dash-back]")) closeCard();

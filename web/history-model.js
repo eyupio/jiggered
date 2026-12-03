@@ -287,12 +287,13 @@ export function historyInsights(docs, S, today, filters = {}, records) {
 // ("the last 30 days" moves on); a custom one keeps its dates. Whatever is stored is checked here, at the read boundary.
 export const REPORT_LIMIT = 20;
 const text = (v, n) => (typeof v === "string" ? [...v.trim()].slice(0, n).join("") : "");
+// Kept as { [id]: report } so two devices' saves merge report by report.
 export function savedReports(raw) {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((r) => r && typeof r === "object" && typeof r.id === "string" && text(r.name, 60))
-    .map((r) => ({
-      id: r.id.slice(0, 40),
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+  return Object.entries(raw)
+    .filter(([, r]) => r && typeof r === "object" && text(r.name, 60))
+    .map(([id, r]) => ({
+      id,
       name: text(r.name, 60),
       range: r.range === "custom" || HISTORY_RANGES.some(([k]) => k === r.range) ? r.range : "30",
       from: validDate(r.from) ? r.from : "",
