@@ -114,9 +114,10 @@ export function finding(grid, lens) {
       thin: false,
       count: started,
       figure: String(started),
-      unit: started === 1 ? "Episode started in 12 weeks" : "Episodes started in 12 weeks",
+      // A Capture with no known onset counts on the day it was recorded, so this says recorded, not started.
+      unit: started === 1 ? "Episode recorded in 12 weeks" : "Episodes recorded in 12 weeks",
       say: started
-        ? `${of(onBad, started)} started on an Amber or Red day.`
+        ? `${of(onBad, started)} were recorded on an Amber or Red day.`
         : "None recorded in these 12 weeks.",
     };
   }

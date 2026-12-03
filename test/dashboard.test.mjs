@@ -102,7 +102,7 @@ test("an activity is compared on days with activities logged, by days over Allow
   assert.match(over.say, /^5 in the last 6 weeks, 0 in the 6 before\.$/);
 });
 
-test("episodes count where they started, and today is never in a comparison", () => {
+test("episodes count on the day they were recorded, and today is never in a comparison", () => {
   const docs = {
     "e-1": { when: `${addDays(today, -2)}T09:00`, symptoms: ["Headache"] },
     "e-2": { when: `${addDays(today, -2)}T15:00`, symptoms: ["Nausea"] },
@@ -112,6 +112,6 @@ test("episodes count where they started, and today is never in a comparison", ()
   const g = recordGrid(docs, S, today),
     f = finding(g, "episodes");
   assert.equal(f.figure, "2");
-  assert.equal(f.say, "2 of 2 started on an Amber or Red day.");
+  assert.equal(f.say, "2 of 2 were recorded on an Amber or Red day.");
   assert.equal(finding(g, "all").count, 1);
 });

@@ -159,6 +159,8 @@ export function followStep(ctx, go) {
   const [where, ...rest] = go.split(":"),
     arg = rest.join(":"); // an activity name may itself hold a colon
   if (where === "plan") ctx.openPlan(arg);
+  else if (where === "today")
+    ctx.openDay(ctx.today()); // not the past day Today may still be showing
   else if (where === "dashboard") ctx.openLens(arg);
   else if (where === "settings") ctx.editSettings(arg);
   else ctx.go(where);
