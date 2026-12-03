@@ -125,7 +125,22 @@ test("saved reports are checked when read", async () => {
     symptom: "",
     ongoing: false,
     query: "shop",
+    summary: {
+      discuss: "",
+      notes: false,
+      medication: false,
+      activities: false,
+      focus: false,
+      findings: true,
+    },
   });
+  const kept = savedReports({
+    x: { name: "GP", summary: { discuss: " Ask about mornings ", notes: true, findings: false } },
+  })[0].summary;
+  assert.deepEqual(
+    [kept.discuss, kept.notes, kept.findings, kept.medication],
+    ["Ask about mornings", true, false, false],
+  );
   assert.equal(savedReports({ x: { name: "A", range: "999" } })[0].range, "30");
   assert.deepEqual(savedReports(null), []);
   assert.deepEqual(savedReports([{ id: "a", name: "A" }]), []);

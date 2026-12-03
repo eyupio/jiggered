@@ -286,6 +286,7 @@ export function historyInsights(docs, S, today, filters = {}, records) {
 // Saved reports: a named History period and filters, kept in the person's settings. A preset period stays relative
 // ("the last 30 days" moves on); a custom one keeps its dates. Whatever is stored is checked here, at the read boundary.
 export const REPORT_LIMIT = 20;
+export const SUMMARY_CHOICES = ["notes", "medication", "activities", "focus", "findings"];
 const text = (v, n) => (typeof v === "string" ? [...v.trim()].slice(0, n).join("") : "");
 // Kept as { [id]: report } so two devices' saves merge report by report.
 export function savedReports(raw) {
@@ -302,6 +303,16 @@ export function savedReports(raw) {
       symptom: text(r.symptom, 60),
       ongoing: r.ongoing === true,
       query: text(r.query, 200),
+      // The printable Summary's choices, so a report prints as the same appointment pack each time.
+      summary: {
+        discuss: text(r.summary?.discuss, 2000),
+        ...Object.fromEntries(
+          SUMMARY_CHOICES.map((k) => [
+            k,
+            r.summary?.[k] === true || (k === "findings" && r.summary?.[k] !== false),
+          ]),
+        ),
+      },
     }))
     .slice(0, REPORT_LIMIT);
 }

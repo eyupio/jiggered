@@ -205,7 +205,7 @@ runBrowser({ name: "history", portEnv: "JIGGERED_HISTORY_PORT" }, async (harness
   await page.locator("#history-filters button[type=reset]").click();
   await page.locator("#history-range").selectOption("7");
   await page.locator("#hist-symptom").selectOption({ index: 1 });
-  await page.locator("#report-list [data-report-open]").click();
+  await page.locator("#report-list [data-report-open]:not([data-prepare])").click();
   assert.equal(
     await page.locator("#hist-symptom").inputValue(),
     "",
@@ -216,6 +216,25 @@ runBrowser({ name: "history", portEnv: "JIGGERED_HISTORY_PORT" }, async (harness
   await page.locator("[data-report-remove]").click();
   assert.equal(await page.locator("#report-list li").count(), 0);
   await page.locator("#history-filters button[type=reset]").click();
+  // An appointment pack: the report keeps what to discuss, and Prepare opens its Summary with the findings.
+  await page.locator("#history-share > summary").click();
+  await page.locator("#sum-highlights").fill("Mornings after poor sleep");
+  await page.locator("#report-name").fill("GP pack");
+  await page.locator("#report-save button").click();
+  await page.locator("#sum-highlights").fill("");
+  await page.locator("#report-list [data-prepare]").click();
+  assert.equal(await page.locator("#sum-highlights").inputValue(), "Mornings after poor sleep");
+  const preview = await page.locator("#summary-preview").textContent();
+  assert.match(preview, /What I want to discuss\s*Mornings after poor sleep/);
+  assert.match(preview, /What the record shows.*days with Poor sleep were Amber or Red/s);
+  await page.locator("#sum-findings").uncheck();
+  assert.doesNotMatch(
+    await page.locator("#summary-preview").textContent(),
+    /What the record shows/,
+  );
+  await page.locator("#sum-findings").check();
+  await page.locator("#sum-highlights").fill("");
+  await page.locator("[data-report-remove]").click();
   assert.equal(await page.locator('[data-chart="combined"] svg').count(), 1);
   assert.match(
     await page.locator(".energy-report").textContent(),

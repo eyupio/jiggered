@@ -255,7 +255,7 @@ A ready-made comparison from a person's own Days over a Period, such as Amber or
 _Avoid_: Insight (for one finding), correlation, trend
 
 **Saved report**:
-A named History Period with its filters, kept in a person's settings so the same view, Summary and CSVs can be opened again.
+A named History Period with its filters, its Summary choices and what the person wants to discuss, kept in their settings so the same view, Summary and CSVs can be opened again.
 _Avoid_: Bookmark, preset (the 7, 30, 90… choices are presets)
 
 **Period**:
