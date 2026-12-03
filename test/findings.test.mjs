@@ -77,3 +77,57 @@ test("plan accuracy and the top Recovery are counts, after the comparisons", () 
   assert.equal(byId(list, "plans").say, "6 Done entries were planned at 18 and logged at 24.");
   assert.equal(byId(list, "recovery").title, "Nap gave back 12 points over 6 entries");
 });
+
+test("hidden findings are set aside and useful ones come first", async () => {
+  const { arrange, lensKey } = await import("../web/findings.js");
+  const list = [{ key: "a" }, { key: "b" }, { key: "c" }];
+  const { shown, hidden } = arrange(list, { b: "hidden", c: "useful" });
+  assert.deepEqual(
+    shown.map((f) => f.key),
+    ["c", "a"],
+  );
+  assert.deepEqual(
+    hidden.map((f) => f.key),
+    ["b"],
+  );
+  assert.deepEqual(
+    arrange(list, "nonsense").shown.map((f) => f.key),
+    ["a", "b", "c"],
+  );
+  assert.deepEqual(
+    [lensKey("sleep"), lensKey("over"), lensKey("Cook dinner")],
+    ["sleep", null, "activity:Cook dinner"],
+  );
+});
+
+test("saved reports are checked when read", async () => {
+  const { savedReports } = await import("../web/history-model.js");
+  const [r, ...rest] = savedReports([
+    {
+      id: "r1",
+      name: "  Before my GP appointment ",
+      range: "custom",
+      from: "2026-10-01",
+      to: "nope",
+      status: "blue",
+      query: "shop",
+    },
+    { id: "r2", name: "" },
+    "junk",
+    { name: "no id" },
+  ]);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(r, {
+    id: "r1",
+    name: "Before my GP appointment",
+    range: "custom",
+    from: "2026-10-01",
+    to: "",
+    status: "",
+    symptom: "",
+    ongoing: false,
+    query: "shop",
+  });
+  assert.equal(savedReports([{ id: "x", name: "A", range: "999" }])[0].range, "30");
+  assert.deepEqual(savedReports(null), []);
+});

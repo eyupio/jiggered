@@ -177,10 +177,34 @@ runBrowser({ name: "history", portEnv: "JIGGERED_HISTORY_PORT" }, async (harness
     await finding.locator("h4").textContent(),
     /^\d+ of \d+ days with Poor sleep were Amber or Red$/,
   );
-  await finding.locator("button").click();
+  await finding.locator("[data-finding-go]").click();
   assert.equal(await page.evaluate(() => document.body.dataset.view), "dashboard");
   assert.equal(await page.locator('[data-lens="sleep"]').getAttribute("aria-checked"), "true");
   await page.locator("#t-history").click();
+  // Not for me sets a finding aside, where it can be brought back; the answer is kept in settings.
+  await finding.locator('[data-feedback="hidden"]').click();
+  assert.equal(await finding.count(), 0);
+  await page.locator(".hidden-findings > summary").click();
+  await page.locator('.hidden-findings [data-key="sleep"]').click();
+  assert.equal(await finding.count(), 1);
+  await finding.locator('[data-feedback="useful"]').click();
+  assert.equal(
+    await finding.locator('[data-feedback="useful"]').getAttribute("aria-pressed"),
+    "true",
+  );
+  // A saved report brings back its period and filters.
+  await page.locator("#history-filter-panel > summary").click();
+  await page.locator("#hist-status").selectOption("amber");
+  await page.locator("#report-name").fill("Amber days");
+  await page.locator("#report-save button").click();
+  await page.locator("#history-filters button[type=reset]").click();
+  await page.locator("#history-range").selectOption("7");
+  await page.locator("#report-list [data-report-open]").click();
+  assert.equal(await page.locator("#history-range").inputValue(), "all");
+  assert.equal(await page.locator("#hist-status").inputValue(), "amber");
+  await page.locator("[data-report-remove]").click();
+  assert.equal(await page.locator("#report-list li").count(), 0);
+  await page.locator("#history-filters button[type=reset]").click();
   assert.equal(await page.locator('[data-chart="combined"] svg').count(), 1);
   assert.match(
     await page.locator(".energy-report").textContent(),

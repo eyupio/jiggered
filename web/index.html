@@ -890,6 +890,16 @@
             <button class="secondary" type="reset">Clear search and filters</button>
           </form>
           <p id="history-count" class="meta" role="status"></p>
+          <section id="saved-reports" class="saved-reports" aria-labelledby="saved-reports-title">
+            <h3 id="saved-reports-title">Saved reports</h3>
+            <div id="report-list"></div>
+            <form class="report-save" id="report-save">
+              <label class="field"
+                >Name<input id="report-name" maxlength="60" required autocomplete="off"
+              /></label>
+              <button class="secondary" type="submit">Save this view</button>
+            </form>
+          </section>
         </details>
         <details class="panel history-disclosure" id="history-recap">
           <summary>

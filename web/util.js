@@ -361,3 +361,19 @@ export function downloadFile(name, text, type = "application/json") {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// Change one top-level field of the person's settings, merged with other devices' edits like every settings change.
+// Returns false in a read-only tab, or before settings exist, when nothing can be saved.
+export function patchSettings(ctx, key, value) {
+  const raw = ctx.store.view("settings"),
+    status = ctx.store.status();
+  if (!raw || status.readOnly || status.restoring) return false;
+  ctx.store.dispatch({
+    id: "settings",
+    type: "settingsPatch",
+    arg: { [key]: value },
+    before: { [key]: raw[key] },
+    original: raw,
+  });
+  return true;
+}

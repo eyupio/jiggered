@@ -254,6 +254,10 @@ _Avoid_: Overview, home, summary (Summary is the printable report)
 A ready-made comparison from a person's own Days over a Period, such as Amber or Red days with Poor sleep against other days. It needs at least 5 days on each side, comes with a next step, and is never presented as a cause.
 _Avoid_: Insight (for one finding), correlation, trend
 
+**Saved report**:
+A named History Period with its filters, kept in a person's settings so the same view, Summary and CSVs can be opened again.
+_Avoid_: Bookmark, preset (the 7, 30, 90… choices are presets)
+
 **Period**:
 The span of dates a History view or Summary covers.
 _Avoid_: Range, window

@@ -43,6 +43,7 @@ import {
 import { normaliseProfile } from "./profile.js";
 import { historyInsights } from "./history-model.js";
 import { createEpisode, renderOngoing } from "./episodes.js";
+import { findings, arrange } from "./findings.js";
 import { PICKER, usage, favourites, groupItems, matches, selection } from "./picker.js";
 import { savedText, savedCount } from "./view-state.js";
 import { validDate } from "./history-model.js";
@@ -1258,11 +1259,23 @@ export function init(ctx) {
       profile.reviewDismissedWeek !== week &&
       data.metrics.checked >= 3;
     $("weekly-review").hidden = !visible;
-    if (visible)
-      setHTML(
-        $("weekly-review"),
-        html`<h2>Look back at your week</h2><p>${data.metrics.checked} of 7 days with check-ins · ${data.metrics.episodes} episodes · ${data.days.reduce((n, d) => n + d.entries.length, 0)} activities recorded. ${data.metrics.checked < 5 ? "Limited records for this period. " : ""}These counts describe your log.</p><div class="row"><button class="primary" data-review-open>Review these seven days</button><button class="secondary" data-review-dismiss>Not this week</button><button class="secondary" data-review-disable>Turn off weekly reviews</button></div>`,
-      );
+    if (!visible) return;
+    // The roundup's finding looks back four weeks: one week is too few days for a comparison.
+    const top = arrange(
+      findings(
+        historyInsights(ctx.store.all(), ctx.settings(), today, { from: addDays(to, -27), to })
+          .days,
+        ctx.store.all(),
+        ctx.settings(),
+        today,
+        themeOf(ctx),
+      ),
+      raw?.findingFeedback,
+    ).shown[0];
+    setHTML(
+      $("weekly-review"),
+      html`<h2>Look back at your week</h2><p>${data.metrics.checked} of 7 days with check-ins · ${data.metrics.episodes} episodes · ${data.days.reduce((n, d) => n + d.entries.length, 0)} activities recorded. ${data.metrics.checked < 5 ? "Limited records for this period. " : ""}These counts describe your log.</p>${top ? html`<p class="weekly-finding"><b>Over the last four weeks:</b> ${top.title}. ${top.say}</p>` : ""}<div class="row"><button class="primary" data-review-open>Review these seven days</button><button class="secondary" data-review-dismiss>Not this week</button><button class="secondary" data-review-disable>Turn off weekly reviews</button></div>`,
+    );
   }
   $("weekly-review").addEventListener("click", (e) => {
     const raw = ctx.store.view("settings"),
