@@ -686,6 +686,8 @@ export function init(ctx) {
   const focusable =
     'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
   document.addEventListener("keydown", (e) => {
+    // A native modal (the remove confirmation) owns Tab and Escape while it is open.
+    if (document.querySelector("dialog[open]")) return;
     if (e.key === "Escape") {
       // The form sheet has its own Escape handler; an open form is never closed by the maximised view.
       if (!entryForm.hidden) return;

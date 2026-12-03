@@ -1061,6 +1061,27 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
     await undo(page);
     await until(() => find("l1").t === "09:30", "undo restores the time");
 
+    // A remove confirmation is a native modal: Tab stays inside it and Escape dismisses only the dialog.
+    await block(page, "log:l1", T).focus();
+    await page.keyboard.press("Delete");
+    const confirm = page.locator("dialog.confirm-dialog[open]");
+    await confirm.waitFor({ state: "visible" });
+    await page.keyboard.press("Tab");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.textContent),
+      "Remove",
+      "Tab reaches Remove inside the confirmation",
+    );
+    await page.keyboard.press("Escape");
+    await confirm.waitFor({ state: "detached" });
+    assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), true);
+    assert.ok(find("l1"), "cancelling the confirmation keeps the entry");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.key),
+      `${today}|log:l1`,
+      "focus returns to the block after the confirmation closes",
+    );
+
     // The entry form opens above the view; closing it leaves the maximised view in place and returns focus.
     await block(page, "log:l2", T).focus();
     await page.keyboard.press("Enter");
