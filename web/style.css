@@ -135,6 +135,26 @@ header {
   justify-content: space-between;
   align-items: center;
   gap: var(--space-3);
+  container: page-header / inline-size;
+}
+/* With large text on a narrow screen the wordmark would push Help and the account menu off the screen. The icon
+   stays, and the link keeps its accessible name. rem follows the person's text size, so this only applies then. */
+/* Grid children and fieldsets default to their content's width as a minimum, so long words at large text sizes
+   widened the whole page. Letting them shrink makes the text wrap instead. */
+:where([role="tabpanel"], .today-side, .panel, .metric) > * {
+  min-width: 0;
+}
+fieldset {
+  min-inline-size: 0;
+}
+/* Today's check-in: with large text the three choices and the day's date need more room than a phone gives. */
+.checkin-panel {
+  container: checkin / inline-size;
+}
+@container page-header (max-width: 16rem) {
+  .app-wordmark {
+    display: none;
+  }
 }
 h1 {
   font-family: var(--display);
@@ -204,7 +224,7 @@ section {
 }
 .checkin {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
 }
 .checkin button {
@@ -790,7 +810,7 @@ textarea:focus-visible {
 }
 .daynav {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--space-2);
   align-items: center;
   padding-bottom: var(--space-3);
@@ -807,17 +827,21 @@ textarea:focus-visible {
 .daynav b {
   font-family: var(--display);
 }
-.daynav input[type="date"] {
-  width: auto;
-  max-width: 100%;
-  padding: var(--space-1-5) var(--space-2);
-  font-size: var(--text-sm);
-}
 .daynav .ghost {
   font-size: var(--text-lg);
   padding: var(--space-1) var(--space-3);
   min-width: 44px;
   min-height: 44px;
+}
+/* After the base rules above so it wins: one choice per row, and the date on its own row. */
+@container checkin (max-width: 14rem) {
+  .checkin {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .daynav .mid {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
 }
 .timerow {
   display: flex;
@@ -934,6 +958,8 @@ ul.people li {
 }
 .badge {
   display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: var(--text-xs);
   font-weight: 700;
   padding: var(--space-0-5) var(--space-2);
@@ -1665,11 +1691,17 @@ input[type="search"] {
 .group-filter[hidden] {
   display: none;
 }
+/* A name too long for the screen (large text, narrow phone) wraps inside its pill. */
+.group-filter .pill {
+  white-space: normal;
+  text-align: start;
+}
 .pill {
   font: inherit;
   font-size: var(--text-sm);
   white-space: nowrap;
   flex: none;
+  max-width: 100%;
   min-height: 44px;
   padding: var(--space-1-5) var(--space-3-5);
   border-radius: var(--radius-pill);
@@ -1722,6 +1754,7 @@ input[type="search"] {
 /* Symptom and trigger lists: status line above the chips */
 .chip-status {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-3);
@@ -2360,9 +2393,10 @@ input[type="search"] {
 }
 .history-period-bar > .field {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2-5);
-  white-space: nowrap;
+  min-width: 0;
 }
 .history-period-bar > .field select {
   width: auto;
@@ -3324,7 +3358,7 @@ input[type="search"] {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
 }
-.day-pick {
+input.day-pick {
   position: absolute;
   left: 50%;
   bottom: 0;
