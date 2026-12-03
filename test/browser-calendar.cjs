@@ -1102,6 +1102,18 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
     assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), false);
     assert.equal(await page.evaluate(() => document.activeElement.id), "today-timeline-maximise");
 
+    // Leaving the tab while maximised releases the view at once instead of animating over the next tab.
+    await control.click();
+    await page.waitForFunction(() =>
+      document.querySelector("#today-timeline-panel").classList.contains("is-maximised"),
+    );
+    await page.evaluate(() => document.querySelector("#t-plan").click());
+    assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), false);
+    assert.notEqual(
+      await page.evaluate(() => getComputedStyle(document.documentElement).overflow),
+      "hidden",
+    );
+
     assert.deepEqual(errors, []);
     await context.close();
   }

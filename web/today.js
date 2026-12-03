@@ -603,6 +603,7 @@ export function init(ctx) {
   let timelineArgs = null,
     maximised = false,
     closing = false,
+    release = null,
     savedScrollY = 0;
   // Overdrive: the view settles in and releases out, and the now line breathes (CSS). Both are motion-only, so
   // reduced motion leaves the same view it had before.
@@ -644,23 +645,28 @@ export function init(ctx) {
         { duration: 220, easing: "cubic-bezier(0.2, 0.6, 0.2, 1)" },
       );
   }
-  function exitMaximised({ focus = true } = {}) {
-    if (!maximised || closing) return;
-    if (!mayAnimate()) return finishExit(focus);
+  function exitMaximised({ focus = true, restoreScroll = true, immediate = false } = {}) {
+    if (!maximised) return;
+    if (immediate || !mayAnimate()) return finishExit(focus, restoreScroll);
+    if (closing) return;
     closing = true;
-    const release = timeline.animate(
+    release = timeline.animate(
       [
         { opacity: 1, transform: "none" },
         { opacity: 0, transform: "translateY(6px)" },
       ],
       { duration: 160, easing: "ease-in" },
     );
-    release.onfinish = release.oncancel = () => {
-      closing = false;
-      finishExit(focus);
-    };
+    release.onfinish = release.oncancel = () => finishExit(focus, restoreScroll);
   }
-  function finishExit(focus) {
+  function finishExit(focus, restoreScroll) {
+    // A tab change can cut the release short, so drop any animation still running.
+    if (release) {
+      release.onfinish = release.oncancel = null;
+      release.cancel();
+      release = null;
+    }
+    closing = false;
     maximised = false;
     timeline.classList.remove("is-maximised");
     timeline.removeAttribute("role");
@@ -673,7 +679,7 @@ export function init(ctx) {
     document.documentElement.style.overscrollBehavior = "";
     maximiseButton.textContent = "Maximise";
     maximiseButton.setAttribute("aria-label", "Maximise the timeline view");
-    window.scrollTo({ top: savedScrollY });
+    if (restoreScroll !== false) window.scrollTo({ top: savedScrollY });
     if (focus) maximiseButton.focus({ preventScroll: true });
   }
   maximiseButton.addEventListener("click", () => (maximised ? exitMaximised() : maximise()));
@@ -1329,7 +1335,8 @@ export function init(ctx) {
       render();
     },
     hide() {
-      exitMaximised({ focus: false });
+      // Leaving the tab must release the view at once: no leftover overlay and no scroll jump on the next tab.
+      exitMaximised({ focus: false, restoreScroll: false, immediate: true });
     },
   };
 }
