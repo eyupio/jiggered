@@ -246,6 +246,14 @@ _Avoid_: Root, owner
 
 ### History
 
+**Dashboard**:
+The first tab. It answers three questions from a person's own records: what they have today, what is coming up, and what their record has shown over the last 12 weeks. A comparison it shows describes the record and is never presented as a cause.
+_Avoid_: Overview, home, summary (Summary is the printable report)
+
+**Finding**:
+A ready-made comparison from a person's own Days over a Period, such as Amber or Red days with Poor sleep against other days. It needs at least 5 days on each side, comes with a next step, and is never presented as a cause.
+_Avoid_: Insight (for one finding), correlation, trend
+
 **Period**:
 The span of dates a History view or Summary covers.
 _Avoid_: Range, window

@@ -106,7 +106,7 @@ runBrowser({ name: "walkthrough", username: "auditadmin" }, async (harness) => {
   // A second tab follows the acknowledged device cache and cannot write it.
   const reader = await context.newPage();
   reader.on("pageerror", (e) => errors.push(e.message));
-  await reader.goto(base);
+  await reader.goto(base + "/#today");
   await reader.locator("#tab-reload").waitFor();
   const previous = await page.locator("#entries li").count();
   await tapActivity(reader);

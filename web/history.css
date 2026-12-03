@@ -218,3 +218,34 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Ready-made findings: each a plain comparison with one next step. */
+.findings {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4-5);
+}
+.finding-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-3);
+}
+.finding {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+.finding h4 {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--leading-snug);
+}
+.finding p {
+  margin: 0;
+}
+.finding button {
+  justify-self: start;
+}

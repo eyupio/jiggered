@@ -9,7 +9,7 @@ export function init(ctx) {
       "start",
       "Getting started",
       "Make Jiggered fit your day",
-      html`<p>Start in Today with a green, amber or red check-in. Tap an activity when you do it. Use Episode when you want to record symptoms, and History when you want to review or share your log.</p><p>Your account is created by the person who runs Jiggered, or you can register from sign-in if they allow it. Email verification is required for registration. A temporary password must be changed at first sign-in.</p><button class="secondary" data-help-go="today">Open Today</button>`,
+      html`<p>The Dashboard opens first: what you have today, what is coming up, and what your record shows. Start in Today with a green, amber or red check-in. Tap an activity when you do it. Use Episode when you want to record symptoms, and History when you want to review or share your log.</p><p>Your account is created by the person who runs Jiggered, or you can register from sign-in if they allow it. Email verification is required for registration. A temporary password must be changed at first sign-in.</p><button class="secondary" data-help-go="today">Open Today</button>`,
     ],
     [
       "spoons",

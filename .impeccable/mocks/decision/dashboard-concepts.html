@@ -1,0 +1,605 @@
+<title>Jiggered Dashboard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap">
+<style>
+/* Layout: a concept switcher over one working phone-sized dashboard and its design notes, side by side on desktop, stacked on phones. Tokens are Jiggered's own (DESIGN.md, web/dashboard.css). */
+:root {
+  --bg: #f8f9f4; --stage: #eef1e7; --surface: #fffefb; --fg: #203c31; --muted: #52655a; --line: #d9e1d4;
+  --accent: #285c46; --accent-hover: #1c4735; --accent-soft: #edf2e7; --on-accent: #fffefb;
+  --sage: #64825a; --amber: #a77a24; --red: #b55f4b; --red-text: #a14b38;
+  --terra: #b66a32; --terra-text: #9b5526; --terra-soft: #f6e9dd;
+  --spent: #e2e7da; --shadow-ink: #203c31;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+  --ease: cubic-bezier(0.2, 0.6, 0.2, 1); --spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+  --shadow-sm: 0 2px 6px color-mix(in srgb, var(--shadow-ink) 8%, transparent);
+  --shadow-md: 0 4px 12px color-mix(in srgb, var(--shadow-ink) 14%, transparent);
+  --shadow-pop: 0 8px 28px color-mix(in srgb, var(--shadow-ink) 22%, transparent);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #17221c; --stage: #111a15; --surface: #203028; --fg: #eef2e6; --muted: #b4c4b4; --line: #3b4d3f;
+  --accent: #b9d6a4; --accent-hover: #cfe3bf; --accent-soft: #2e4132; --on-accent: #17221c;
+  --sage: #a6c98e; --amber: #e1bb70; --red: #ea9b84; --red-text: #f0a590;
+  --terra: #e0a072; --terra-text: #eab08a; --terra-soft: #3d2f24; --spent: #3b4d3f; --shadow-ink: #000; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #17221c; --stage: #111a15; --surface: #203028; --fg: #eef2e6; --muted: #b4c4b4; --line: #3b4d3f;
+  --accent: #b9d6a4; --accent-hover: #cfe3bf; --accent-soft: #2e4132; --on-accent: #17221c;
+  --sage: #a6c98e; --amber: #e1bb70; --red: #ea9b84; --red-text: #f0a590;
+  --terra: #e0a072; --terra-text: #eab08a; --terra-soft: #3d2f24; --spent: #3b4d3f; --shadow-ink: #000; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--stage); color: var(--fg); font: 400 1rem/1.5 var(--body); -webkit-font-smoothing: antialiased; }
+::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -0.03em; line-height: 1.15; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- Page around the mocks ---------- */
+.page { max-width: 1180px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.intro { display: grid; gap: 10px; margin-bottom: 24px; max-width: 70ch; }
+.intro h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 700; }
+.intro p { color: var(--muted); }
+.switch { display: flex; gap: 6px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; width: fit-content; max-width: 100%; overflow-x: auto; margin-bottom: 24px; box-shadow: var(--shadow-sm); }
+.switch button { border: 0; background: transparent; padding: 10px 16px; border-radius: 10px; min-height: 44px; font-weight: 700; white-space: nowrap; color: var(--muted); transition: background .2s var(--ease), color .2s var(--ease); }
+.switch button span { display: block; font-weight: 400; font-size: .8125rem; }
+.switch button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+.switch button:hover:not([aria-selected="true"]) { color: var(--fg); }
+.concept { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 40px; align-items: start; }
+@media (max-width: 520px) { .switch { display: grid; grid-template-columns: repeat(2, 1fr); width: auto; } .switch button { white-space: normal; padding: 8px; font-size: .875rem; } .switch button span { display: none; } }
+@media (max-width: 860px) { .concept { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
+
+/* ---------- Notes ---------- */
+.notes { display: grid; gap: 22px; padding-top: 8px; max-width: 62ch; }
+.notes h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; }
+.notes .lede { font-size: 1.125rem; color: var(--muted); line-height: 1.55; }
+.notes h3 { font-size: 1.0625rem; font-weight: 650; margin-bottom: 6px; }
+.notes ul { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
+.notes li::marker { color: var(--sage); }
+.notes .try { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.notes .try p + p { margin-top: 6px; }
+.notes .try b { color: var(--accent); }
+.tradeoff { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 520px) { .tradeoff { grid-template-columns: 1fr; } }
+
+/* ---------- Phone frame ---------- */
+.phone { width: 390px; max-width: 100%; height: 820px; overflow: hidden auto; background: var(--bg); border: 1px solid var(--line); border-radius: 28px; box-shadow: var(--shadow-pop); position: sticky; top: 16px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+@media (max-width: 860px) { .phone { height: auto; overflow: visible; position: static; margin: 0 auto; } }
+.app { padding: 18px 16px 28px; display: grid; gap: 14px; }
+.apphead { display: flex; align-items: center; gap: 10px; }
+.apphead .mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; flex: none; }
+.apphead .word { font-family: var(--display); font-weight: 800; font-size: 1.375rem; letter-spacing: -0.05em; }
+.apphead .sync { margin-left: auto; font-size: .8125rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.apphead .sync i { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); }
+.apphead .avatar { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--accent-soft); display: grid; place-items: center; font-weight: 700; color: var(--accent); font-size: .875rem; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+.tabs span { padding: 8px 12px; border-radius: 999px; font-size: .875rem; color: var(--muted); white-space: nowrap; }
+.tabs span.on { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.dayline h1 { font-size: 1.75rem; font-weight: 700; }
+.dayline p { color: var(--muted); font-size: .9375rem; margin-top: 4px; }
+.sample { font-size: .75rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 999px; padding: 2px 8px; width: fit-content; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 12px; }
+.panel h2 { font-size: 1.1875rem; font-weight: 650; }
+.panel .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.meta { font-size: .8125rem; color: var(--muted); }
+.btn { border: 1px solid transparent; border-radius: 10px; min-height: 44px; padding: 10px 14px; font-weight: 700; font-size: .9375rem; text-align: left; transition: background .15s var(--ease), transform .15s var(--ease), border-color .15s var(--ease); }
+.btn:active { transform: scale(.98); }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: var(--accent-hover); }
+.btn.secondary { background: var(--surface); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.btn.secondary:hover { background: var(--accent-soft); }
+.btn.ghost { background: transparent; color: var(--muted); padding-inline: 8px; }
+.btn.ghost:hover { color: var(--fg); }
+.btn small { display: block; font-weight: 400; font-size: .8125rem; opacity: .85; }
+.link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 32px; }
+
+.status { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.status::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--dot, var(--line)); }
+.s-green { --dot: var(--sage); } .s-amber { --dot: var(--amber); } .s-red { --dot: var(--red); }
+
+.checkrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.checkrow .chip { display: flex; align-items: center; gap: 10px; background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; min-height: 44px; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; font-size: .875rem; color: var(--muted); min-height: 44px; cursor: pointer; }
+.toggle input { appearance: none; width: 38px; height: 22px; border-radius: 999px; background: var(--spent); position: relative; margin: 0; cursor: pointer; transition: background .2s var(--ease); }
+.toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-sm); transition: transform .2s var(--ease); }
+.toggle input:checked { background: var(--accent); }
+.toggle input:checked::after { transform: translateX(16px); }
+
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.act { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 12px; min-height: 48px; font-size: .9375rem; text-align: left; transition: border-color .15s var(--ease), background .15s var(--ease), transform .15s var(--ease); }
+.act:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.act:active { transform: scale(.97); }
+.cost { font-variant-numeric: tabular-nums; font-weight: 700; font-size: .875rem; color: var(--muted); white-space: nowrap; }
+.cost.plus { color: var(--sage); }
+
+.episode { display: flex; gap: 12px; align-items: flex-start; }
+.episode .pip { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--terra); margin-top: 7px; flex: none; }
+.episode .row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 2px; }
+
+.toast { position: sticky; bottom: 12px; margin: 0 4px; background: var(--fg); color: var(--bg); border-radius: 12px; padding: 10px 12px 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .9375rem; box-shadow: var(--shadow-pop); transition: opacity .25s var(--ease), transform .25s var(--ease); }
+.toast[data-off] { opacity: 0; transform: translateY(12px); pointer-events: none; }
+.toast button { background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 36px; }
+
+.hatch { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, transparent) 0 2px, transparent 2px 6px); background-color: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+
+.todaystrip { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px 10px 14px; }
+.todaystrip p { font-size: .9375rem; line-height: 1.4; }
+.todaystrip b { font-variant-numeric: tabular-nums; }
+.todaystrip .btn { padding: 8px 12px; min-height: 40px; font-size: .875rem; white-space: nowrap; }
+.seg-ctl { display: inline-flex; background: var(--accent-soft); border-radius: 10px; padding: 3px; gap: 2px; }
+.seg-ctl button { border: 0; background: transparent; border-radius: 8px; padding: 6px 10px; min-height: 34px; font-size: .8125rem; font-weight: 700; color: var(--muted); transition: background .2s var(--ease), color .2s var(--ease); }
+.seg-ctl button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-sm); }
+.attn { display: flex; gap: 12px; align-items: flex-start; }
+.attn .pip { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--terra); margin-top: 6px; flex: none; }
+.attn .row { display: flex; gap: 14px; flex-wrap: wrap; }
+.fine { font-size: .8125rem; color: var(--muted); line-height: 1.5; }
+
+/* ---------- B: Three questions ---------- */
+.qs { display: grid; gap: 10px; }
+.q { display: grid; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; text-align: left; width: 100%; transition: border-color .2s var(--ease), box-shadow .2s var(--ease); }
+.q:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); box-shadow: var(--shadow-sm); }
+.q .ask { font-size: .9375rem; color: var(--muted); font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+.q .ask svg { flex: none; color: var(--accent); }
+.q .ans { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.q .fig { font-family: var(--display); font-weight: 750; font-size: 2.75rem; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--fg); }
+.q .unit { font-size: 1rem; color: var(--fg); }
+.q .say { font-size: .9375rem; line-height: 1.5; color: var(--muted); }
+.q .say b { color: var(--fg); }
+.q .step { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--accent); font-size: .9375rem; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 2px; }
+.q .step::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.q.warn .step::before { background: var(--terra); }
+.qdetail { display: grid; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.qdetail .back { justify-self: start; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--accent); font-weight: 700; min-height: 40px; padding: 0; }
+.qdetail .ask { font-size: .9375rem; color: var(--muted); font-weight: 700; }
+.qdetail .fig { font-family: var(--display); font-weight: 750; font-size: 3.625rem; line-height: 1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.qdetail .unit { font-size: 1.0625rem; }
+.qdetail h3 { font-size: 1rem; font-weight: 650; }
+.waterfall { display: grid; gap: 6px; }
+.wf { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 2.6em; gap: 8px; align-items: center; font-size: .8125rem; }
+.wf .track { position: relative; height: 16px; }
+.wf .bar { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.wf .v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wf.sub .bar { background: transparent; border: 1.5px dashed var(--muted); opacity: .6; }
+.wf.base .bar { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
+.wf.used .bar { background: var(--sage); }
+.wf.left .bar { background: var(--accent); }
+.wf.plan .bar { border: 1.5px solid color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.wf.short .bar { border: 2px solid var(--terra); background: color-mix(in srgb, var(--terra) 12%, transparent); }
+.wf.short .v { color: var(--terra-text); }
+.days3 { display: grid; gap: 10px; }
+.d3 { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: .875rem; }
+.d3 .track { height: 14px; border-radius: 999px; background: var(--spent); overflow: hidden; display: flex; }
+.d3 .v { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+.d3 small { display: block; color: var(--muted); font-size: .75rem; }
+.compare { display: grid; gap: 10px; }
+.cmp { display: grid; gap: 4px; font-size: .875rem; }
+.cmp .track { height: 22px; border-radius: 6px; background: var(--spent); overflow: hidden; display: flex; }
+.cmp .track i { display: block; height: 100%; }
+.cmp .track .a { background: color-mix(in srgb, var(--amber) 80%, var(--surface)); }
+.cmp .track .r { background: color-mix(in srgb, var(--red) 85%, var(--surface)); }
+.cmp .track .g { background: color-mix(in srgb, var(--sage) 78%, var(--surface)); }
+.opts { display: grid; gap: 8px; }
+::view-transition-group(*) { animation-duration: .5s; animation-timing-function: var(--ease); }
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: .3s; }
+
+/* ---------- Record card with the 12-week grid ---------- */
+.rec { display: grid; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.rec .ask { font-size: .9375rem; color: var(--muted); font-weight: 700; }
+.rec .ans { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.rec .fig { font-family: var(--display); font-weight: 750; font-size: 2.75rem; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.rec .unit { font-size: 1rem; }
+.rec .say { font-size: .9375rem; line-height: 1.5; color: var(--muted); }
+.rec .say b { color: var(--fg); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.chipbtn { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; min-height: 36px; font-size: .8125rem; font-weight: 700; color: var(--muted); transition: background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease); }
+.chipbtn[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+select.chipbtn { appearance: none; padding-right: 28px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size: 5px 5px; background-repeat: no-repeat; font-family: var(--body); }
+select.chipbtn.on { background-color: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.weeks { display: grid; grid-template-columns: 14px repeat(12, minmax(0, 1fr)); grid-template-rows: 14px repeat(7, auto); grid-auto-flow: column; gap: 3px; }
+.weeks .ml { font-size: .6875rem; color: var(--muted); white-space: nowrap; grid-row: 1; align-self: end; line-height: 1; }
+.weeks .wl { font-size: .625rem; color: var(--muted); grid-column: 1; align-self: center; line-height: 1; }
+.day { aspect-ratio: 1; border-radius: 4px; border: 0; padding: 0; position: relative; background: var(--tone, var(--spent)); transition: opacity .35s var(--ease), transform .4s var(--spring), filter .35s var(--ease); transition-delay: var(--d, 0ms); }
+.day.c-green { --tone: color-mix(in srgb, var(--sage) 78%, var(--surface)); }
+.day.c-amber { --tone: color-mix(in srgb, var(--amber) 80%, var(--surface)); }
+.day.c-red { --tone: color-mix(in srgb, var(--red) 85%, var(--surface)); }
+.day.c-none { --tone: transparent; border: 1.5px dashed var(--line); }
+.day.future { visibility: hidden; }
+.day.today { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--accent); }
+.day[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--fg); }
+.weeks.lensed .day:not(.hit):not(.future) { opacity: .2; transform: scale(.72); filter: saturate(.2); }
+.weeks.lensed .day.hit { transform: scale(1.08); }
+.daynote { background: var(--bg); border-radius: 10px; padding: 10px 12px; font-size: .875rem; }
+.gridkey { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .75rem; color: var(--muted); }
+.gridkey i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.rec .step { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--accent); font-size: .9375rem; border-top: 1px solid var(--line); padding-top: 10px; background: none; border-left: 0; border-right: 0; border-bottom: 0; min-height: 44px; text-align: left; }
+.rec .step::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.fb { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .8125rem; color: var(--muted); }
+.fb button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 10px; min-height: 32px; font-size: .8125rem; color: var(--fg); }
+.fb button:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.fb button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+
+/* ---------- Plan document ---------- */
+.plan { display: grid; gap: 28px; max-width: 72ch; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: clamp(20px, 4vw, 40px); }
+.plan h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; }
+.plan h3 { font-size: 1.25rem; font-weight: 650; margin-bottom: 8px; }
+.plan h4 { font-family: var(--body); font-size: 1rem; margin: 14px 0 6px; letter-spacing: 0; }
+.plan p { line-height: 1.65; }
+.plan p + p { margin-top: 8px; }
+.plan ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; line-height: 1.55; }
+.plan li::marker { color: var(--sage); }
+.plan .phase { border-top: 1px solid var(--line); padding-top: 22px; }
+.plan .tag { display: inline-block; font-family: var(--body); font-size: .8125rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 10px; margin-bottom: 8px; letter-spacing: 0; }
+.plan table { border-collapse: collapse; width: 100%; font-size: .9375rem; }
+.plan .tablewrap { overflow-x: auto; }
+.plan th, .plan td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.45; }
+.plan th { font-size: .8125rem; color: var(--muted); }
+.plan code { font-size: .875em; background: var(--accent-soft); border-radius: 4px; padding: 1px 5px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; transition-delay: 0ms !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+</style>
+
+<div class="page">
+  <div class="intro">
+    <h1>Jiggered Dashboard</h1>
+    <p>Concept B, with the day grid and filters from concept A built into its third answer. The Dashboard is the first tab and opens by default; Today stays as it is and keeps all logging. The second tab is a phased plan for deeper analysis, ready-made insights and your own reports.</p>
+  </div>
+
+  <div class="switch" role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-dash" aria-controls="dash" aria-selected="true">Dashboard mock<span>B with the day grid</span></button>
+    <button role="tab" id="tab-plan" aria-controls="plan" aria-selected="false" tabindex="-1">Plan<span>Insights and reporting</span></button>
+  </div>
+
+  <!-- ================= Dashboard ================= -->
+  <section class="concept" id="dash" role="tabpanel" aria-labelledby="tab-dash">
+    <div class="phone" aria-label="Mock dashboard">
+      <div class="app">
+        <div class="apphead"><span class="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fffefb" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="6" width="16" height="12" rx="3"/><path d="M21 10v4"/><path d="M7 10v4"/></svg></span><span class="word">jiggered.</span><span class="sync"><i></i>Saved</span><span class="avatar">S</span></div>
+        <div class="tabs"><span class="on">Dashboard</span><span>Today</span><span>Plan</span><span>Episode</span><span>History</span><span>Tools</span></div>
+        <div class="dayline"><h1>Thursday 19 November</h1><p>Three things your records can answer.</p></div>
+        <span class="sample">Example data</span>
+        <div id="b-view"></div>
+
+        <section class="rec" aria-labelledby="rec-ask">
+          <h2 class="ask" id="rec-ask">What has my record shown?</h2>
+          <div class="filters" role="radiogroup" aria-label="Show days" id="lenses">
+            <button class="chipbtn" role="radio" type="button" aria-checked="true" data-lens="sleep">Slept badly</button>
+            <button class="chipbtn" role="radio" type="button" aria-checked="false" tabindex="-1" data-lens="over">Over Allowance</button>
+            <button class="chipbtn" role="radio" type="button" aria-checked="false" tabindex="-1" data-lens="episode">Episodes</button>
+            <button class="chipbtn" role="radio" type="button" aria-checked="false" tabindex="-1" data-lens="all">All days</button>
+            <label class="sr" for="act-lens" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Days with an activity</label>
+            <select class="chipbtn" id="act-lens"><option value="">An activity…</option></select>
+          </div>
+          <div id="finding" aria-live="polite"></div>
+          <div class="weeks" id="weeks"></div>
+          <div class="gridkey"><span><i style="background:color-mix(in srgb,var(--sage) 78%,var(--surface))"></i>Green</span><span><i style="background:color-mix(in srgb,var(--amber) 80%,var(--surface))"></i>Amber</span><span><i style="background:color-mix(in srgb,var(--red) 85%,var(--surface))"></i>Red</span><span><i style="border:1.5px dashed var(--line)"></i>No check-in</span><span>Last 12 weeks · tap a day</span></div>
+          <div class="daynote" id="daynote" hidden></div>
+          <div class="fb" id="fb"><span>Is this useful?</span><button type="button" data-fb="yes" aria-pressed="false">Useful</button><button type="button" data-fb="no" aria-pressed="false">Not for me</button></div>
+          <button class="step" type="button" id="rec-step">See these days in History</button>
+        </section>
+
+        <div class="panel">
+          <div class="attn"><span class="pip"></span><div><b>Light sensitivity is Ongoing</b><p class="fine">Since yesterday at 17:30.</p><div class="row"><button class="link" type="button">Add an end time</button><button class="link" type="button">Open Episode</button></div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <h2>B, with the day grid</h2>
+      <p class="lede">The first two answers are unchanged: what you have today, and what's coming up. Tap either to open its evidence. The third answer, about your record, is now interactive in place: a 12-week day grid with the filters from concept A, including any single activity.</p>
+      <div class="try"><p><b>Try it:</b> switch the filters above the grid. Matching days stay lit in a wave across the weeks, and the figure and sentence recalculate. Pick <b>An activity… → Cook dinner</b> to see how days with it went. Tap any day for its details, and try <b>Not for me</b> to see what happens when an insight is turned down.</p><p class="meta">Overdrive: the grid, the figure and the sentence are one linked selection, with staggered, interruptible transitions; answer cards one and two morph into their evidence with the View Transitions API.</p></div>
+      <div><h3>What the grid adds</h3><ul><li>One cell per day for 12 weeks, coloured by Check-in; days without a check-in are outlined, never shown as zero.</li><li>Filters: Slept badly, Over Allowance, Episodes, All days, or any activity in your list.</li><li>Each filter gives one comparison: matching days against other days.</li><li>Below 5 matching days, it says there is not enough yet instead of guessing.</li></ul></div>
+      <div><h3>Feedback to the person</h3><ul><li><b>Useful</b> and <b>Not for me</b> on each insight. Turned-down insights leave the Dashboard but stay in Insights.</li><li>The next step always opens the right place: History filtered to those days.</li></ul></div>
+      <div><h3>Kept from before</h3><ul><li>Answer one: Remaining, Shortfall and options, with the breakdown from Budget down.</li><li>Answer two: free points on the next three days from their Plans.</li><li>Ongoing Episodes, and every figure from the person's own records.</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ================= Plan ================= -->
+  <section id="plan" role="tabpanel" aria-labelledby="tab-plan" hidden>
+    <article class="plan">
+      <div>
+        <h2>Dashboard, Insights and reporting</h2>
+        <p>Two jobs, two homes. The <b>Dashboard</b> is the calm daily answer: three questions, one figure each, one next step. <b>Insights</b> grows out of History for the deeper work: ready-made visuals, ready-made findings, and reports the person builds and saves. The Dashboard shows a few insights and links into Insights for the rest.</p>
+      </div>
+
+      <div>
+        <h3>Ground rules for every insight</h3>
+        <ul>
+          <li><b>Computed in the browser.</b> The server keeps records as opaque JSON (ADR 0002), so all analysis runs on the device from the records already synced. Nothing new leaves the device.</li>
+          <li><b>Describes, never explains.</b> Every finding is worded as what the record shows, with a comparison ("7 of 9 days after poor sleep, against 8 of 19 other days"), and never as a cause or advice.</li>
+          <li><b>Enough days first.</b> A finding needs at least 5 matching days and 5 comparison days. Below that it says there is not enough yet.</li>
+          <li><b>Gaps are gaps.</b> Unlogged days are left out of every count and drawn as gaps, never as zero.</li>
+          <li><b>The person is in charge.</b> Useful / Not for me on every insight, and a setting to turn Dashboard insights off entirely.</li>
+          <li><b>No gamification.</b> No streaks, scores or praise; a hard week is reported as plainly as a good one.</li>
+        </ul>
+      </div>
+
+      <div class="phase">
+        <span class="tag">Phase 1</span>
+        <h3>Dashboard tab</h3>
+        <ul>
+          <li>New first tab, and the view the app opens on. Today keeps its page and moves to second.</li>
+          <li>Answer one from <code>forecast()</code>: Remaining, Committed, Shortfall and Projected, with move, swap or keep through the existing Plan adjustments.</li>
+          <li>Answer two from the next three Plans: free points per day.</li>
+          <li>Answer three: the 12-week grid with filters (Slept badly, Over Allowance, Episodes, All days, one activity), built on <code>historyInsights()</code> and <code>selectHistoryFrom()</code>.</li>
+          <li>Ongoing Episodes, and an empty state for new accounts that says what will appear and when.</li>
+          <li>New module <code>web/dashboard.js</code>, added to <code>SHELL</code> in <code>sw.js</code>; styles go in the existing <code>dashboard.css</code>.</li>
+        </ul>
+        <h4>Open decisions</h4>
+        <ul><li>Should the app remember the last tab, or always open on the Dashboard?</li><li>What happens before today's Check-in: answer one asks for it and links to Today?</li></ul>
+      </div>
+
+      <div class="phase">
+        <span class="tag">Phase 2</span>
+        <h3>Insights in History: ready-made visuals and findings</h3>
+        <ul>
+          <li><b>Visuals:</b> the year grid with filters; Energy over time (concept C: used against Allowance with Check-ins, poor sleep and Episodes); Where your points go (concept A: activities by cost and frequency); weekday pattern; planned against actual cost.</li>
+          <li><b>Findings library:</b> a fixed set of checks, each a small pure function with a test:</li>
+        </ul>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Finding</th><th>Compares</th><th>Next step</th></tr></thead>
+          <tbody>
+            <tr><td>Poor sleep and Check-ins</td><td>Amber or Red days after poor sleep, against other days</td><td>History, filtered</td></tr>
+            <tr><td>Activity and days over</td><td>Days over Allowance with an activity, against without</td><td>A lighter activity from your list</td></tr>
+            <tr><td>Plan accuracy</td><td>Planned cost against logged cost for Done entries</td><td>Update the activity's cost</td></tr>
+            <tr><td>Runs of days over</td><td>What followed two or more days over in a row</td><td>Tomorrow's Plan</td></tr>
+            <tr><td>Weekday pattern</td><td>Amber or Red by day of the week</td><td>Plan that weekday</td></tr>
+            <tr><td>Recoveries</td><td>Points given back, by Recovery</td><td>Add one to a light day</td></tr>
+          </tbody>
+        </table></div>
+        <ul style="margin-top:12px">
+          <li>The Dashboard's third answer picks the strongest finding the person has not turned down.</li>
+          <li>The existing Weekly review setting delivers a short weekly roundup of the same findings.</li>
+        </ul>
+      </div>
+
+      <div class="phase">
+        <span class="tag">Phase 3</span>
+        <h3>Your own reports and feedback</h3>
+        <ul>
+          <li><b>Report builder:</b> choose a period (or compare two), filters (Check-in, poor sleep, Symptoms, Triggers, activities), and which visuals and findings to include.</li>
+          <li><b>Saved reports:</b> name a setup ("Before my GP appointment") and reopen it later; stored in the person's own <code>settings</code> doc, so it syncs and exports like everything else.</li>
+          <li><b>Output:</b> on screen, as the existing printable Summary, or as CSV Export.</li>
+          <li><b>Feedback memory:</b> Useful / Not for me answers are stored with the settings and shape which findings reach the Dashboard; a "Hidden insights" list lets the person bring any back.</li>
+        </ul>
+      </div>
+
+      <div class="phase">
+        <h3>Risks to watch</h3>
+        <ul>
+          <li><b>Overload on heavy days:</b> the Dashboard stays at three answers; density lives in Insights.</li>
+          <li><b>Small numbers:</b> the 5-day minimum and plain comparisons stop chance patterns from reading as facts.</li>
+          <li><b>Performance:</b> years of records on a phone. The analysis reuses the existing single pass over records and caps visual buckets, as <code>historyInsights()</code> already does.</li>
+          <li><b>Medical reading:</b> the health warning and "not a cause" wording stay on every insight surface.</li>
+        </ul>
+      </div>
+    </article>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const vt = (fn) => (!reduce && document.startViewTransition ? document.startViewTransition(fn) : fn());
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+  const fmt = (d, o) => d.toLocaleDateString("en-GB", { timeZone: "UTC", ...o });
+
+  /* ---------- section switcher (hash-routed) ---------- */
+  const tabs = $$('[role="tab"]');
+  function show(id) {
+    if (!tabs.some((t) => t.getAttribute("aria-controls") === id)) id = "dash";
+    for (const t of tabs) {
+      const on = t.getAttribute("aria-controls") === id;
+      t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    }
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => { location.hash = t.getAttribute("aria-controls"); show(t.getAttribute("aria-controls")); });
+    t.addEventListener("keydown", (e) => {
+      const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (!d) return; const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); n.click();
+    });
+  });
+  addEventListener("hashchange", () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+
+  /* ================= Example account: 90 days ending Thu 19 Nov 2026 ================= */
+  // shortcut: fictional, seeded data for the mock; the real build reads Days from the account's docs.
+  let seed = 7;
+  const rnd = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const BUDGET = 10, CUT = { green: 0, amber: 3, red: 6 }, SLEEP = 3;
+  const recent = ["g", "a s", "r se", "a o", "g", "g", "g s", "g", "a", "r so", "a e", "g", "-", "a", "g s", "a so", "g", "a o", "r se", "g", "a", "-", "a o", "g", "g", "g", "g", "a so", "r se", "a"];
+  const end = Date.UTC(2026, 10, 19);
+  const DAYS = [];
+  for (let i = 0; i < 90; i++) {
+    const date = new Date(end - (89 - i) * 864e5);
+    let status, sleep, ep, over;
+    if (i >= 60) {
+      const [st, fl = ""] = recent[i - 60].split(" ");
+      status = { g: "green", a: "amber", r: "red", "-": null }[st]; sleep = fl.includes("s"); ep = fl.includes("e"); over = fl.includes("o");
+    } else {
+      const r = rnd();
+      status = r < 0.42 ? "green" : r < 0.78 ? "amber" : r < 0.92 ? "red" : null;
+      sleep = rnd() < 0.27; ep = status === "red" ? rnd() < 0.4 : rnd() < 0.04; over = !!status && rnd() < (i < 30 ? 0.36 : 0.3);
+    }
+    const allowance = Math.max(0, BUDGET - (status ? CUT[status] : 0) - (sleep ? SLEEP : 0));
+    let used = null;
+    if (i === 89) used = 2;
+    else if (status) used = over ? allowance + 1 + Math.floor(rnd() * 3) : Math.max(0, allowance - Math.floor(rnd() * 4));
+    else if (rnd() < 0.4) used = 1 + Math.floor(rnd() * 3);
+    if (status && used !== null && i !== 89) over = used > allowance;
+    DAYS.push({ i, date, status, sleep, ep, allowance, used, over: i === 89 ? false : over, today: i === 89 });
+  }
+  const ACTS = [
+    { a: "Cook dinner", c: 4, f: 0.34 }, { a: "Food shop", c: 4, f: 0.22 }, { a: "Family visit", c: 5, f: 0.1 }, { a: "Work call", c: 2, f: 0.36 },
+    { a: "Shower", c: 2, f: 0.72 }, { a: "Rest lying down", c: -1, f: 0.5 }, { a: "Nap", c: -2, f: 0.22 }, { a: "Sit outside", c: -1, f: 0.14 },
+  ];
+  seed = 31;
+  for (const act of ACTS) act.days = new Set();
+  for (const d of DAYS) {
+    if (d.used === null || d.today) continue;
+    for (const act of ACTS) {
+      const lean = act.c >= 3 && d.over ? 1.6 : act.c < 0 && d.status === "red" ? 1.5 : 1;
+      if (rnd() < act.f * lean) act.days.add(d.i);
+    }
+  }
+  const bad = (d) => d.status === "amber" || d.status === "red";
+  const TODAY = { left: 5, planned: 9 };
+  const AHEAD = [ { d: "Friday", n: 20, free: 6, holds: "Post office and GP appointment, 4 points" }, { d: "Saturday", n: 21, free: 5, holds: "Family visit, 5 points" }, { d: "Sunday", n: 22, free: 10, holds: "Nothing planned yet" } ];
+
+  function countUp(el, to, from) {
+    if (reduce || !el || from === to) { if (el) el.textContent = to; return; }
+    const t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 500), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+
+  /* ================= Answers one and two (morph into evidence) ================= */
+  const chev = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
+  const Q = [
+    { id: "today", ask: "What do I have today?", fig: TODAY.left, unit: "points Remaining, of 7", warn: true,
+      say: `Your plan needs <b>${TODAY.planned}</b>, which is <b>${TODAY.planned - TODAY.left} more</b> than you have. Your planned Nap would give 2 back.`, step: "Rebalance today in Plan" },
+    { id: "ahead", ask: "What's coming up?", fig: AHEAD[0].free, unit: "points free on Friday",
+      say: `Saturday's Family visit uses 5 of 10. <b>Sunday has nothing planned yet.</b>`, step: "Plan a quiet Sunday" },
+  ];
+  const vtn = (q, part) => `view-transition-name:${q.id}-${part}`;
+  function bList() {
+    $("#b-view").innerHTML = `<div class="qs">${Q.map((q) => `<button type="button" class="q${q.warn ? " warn" : ""}" data-q="${q.id}" style="${vtn(q, "card")}">
+      <span class="ask" style="${vtn(q, "ask")}">${q.ask}${chev}</span>
+      <span class="ans"><span class="fig" style="${vtn(q, "fig")}">${q.fig}</span><span class="unit">${q.unit}</span></span>
+      <span class="say">${q.say}</span><span class="step">${q.step}</span></button>`).join("")}</div>`;
+    $(".rec").hidden = false;
+  }
+  const wfRow = (cls, label, from, to, v) => `<div class="wf ${cls}"><span>${label}</span><span class="track"><i class="bar" style="left:${(from / 10) * 100}%;width:${((to - from) / 10) * 100}%"></i></span><span class="v">${v}</span></div>`;
+  function bDetail(id) {
+    const q = Q.find((x) => x.id === id);
+    let body = "";
+    if (id === "today") body = `<h3>How today adds up</h3><div class="waterfall">
+        ${wfRow("base", "Budget", 0, 10, 10)}${wfRow("sub", "Amber", 7, 10, "−3")}${wfRow("base", "Allowance", 0, 7, 7)}${wfRow("used", "Used so far", 0, 2, 2)}${wfRow("left", "Remaining", 2, 7, 5)}${wfRow("plan", "Planned", 2, 10, 9)}${wfRow("short", "Shortfall", 7, 10, 4)}</div>
+        <p class="fine">Planned is 9: Work call 2, Food shop 3, Cook dinner 4. The bar runs past your Allowance by the Shortfall.</p>
+        <h3>Options, from your own list</h3><div class="opts"><button class="btn primary" type="button">Move Food shop to Friday<small>Friday has 6 points free</small></button><button class="btn secondary" type="button">Swap Cook dinner for Soup and toast<small>Saves 3 points</small></button><button class="btn ghost" type="button">Keep today's plan</button></div>`;
+    if (id === "ahead") body = `<h3>The next three days</h3><div class="days3">${AHEAD.map((a) => `<div class="d3"><span><b>${a.d}</b><small>${a.n} Nov</small></span><span class="track" aria-hidden="true"><i class="hatch" style="width:${(10 - a.free) * 10}%"></i></span><span class="v">${a.free} free</span></div><p class="fine" style="margin:-4px 0 0">${a.holds}</p>`).join("")}</div>
+        <p class="fine">Free points are each day's Budget less what its Plan already holds. Check-in and poor sleep can lower them on the day.</p>
+        <div class="opts"><button class="btn primary" type="button">Plan a quiet Sunday</button><button class="btn secondary" type="button">Add a Recovery to Saturday</button></div>`;
+    $("#b-view").innerHTML = `<div class="qdetail" data-id="${q.id}" style="${vtn(q, "card")}"><button type="button" class="back" data-back><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Dashboard</button>
+      <h2 class="ask" style="${vtn(q, "ask")}">${q.ask}</h2><div class="ans" style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span class="fig" style="${vtn(q, "fig")}">${q.fig}</span><span class="unit">${q.unit}</span></div>${body}
+      <p class="fine">From your own records and Plans. Not medical advice.</p></div>`;
+    $(".rec").hidden = true;
+    $("#b-view [data-back]").focus({ preventScroll: true });
+  }
+  $("#b-view").addEventListener("click", (e) => {
+    const card = e.target.closest(".q"), back = e.target.closest("[data-back]");
+    if (card) { const id = card.dataset.q; vt(() => bDetail(id)); }
+    if (back) { const id = $("#b-view .qdetail").dataset.id; vt(() => { bList(); $(`#b-view [data-q="${id}"]`)?.focus({ preventScroll: true }); }); }
+  });
+  bList();
+
+  /* ================= Answer three: the 12-week grid ================= */
+  // Month labels mark the first week that starts in a new month (31 Aug starts the grid, so September is the first).
+  // 12 whole weeks, Monday 31 August to Sunday 22 November; Friday to Sunday this week are still to come.
+  const first = new Date(Date.UTC(2026, 7, 31));
+  const byTime = new Map(DAYS.map((d) => [d.date.getTime(), d]));
+  const weeks = $("#weeks");
+  let html = `<span></span>`;
+  for (let w = 0; w < 12; w++) {
+    const mon = new Date(first.getTime() + w * 7 * 864e5), prev = new Date(mon.getTime() - 7 * 864e5);
+    html += `<span class="ml" style="grid-column:${w + 2}">${w > 0 && mon.getUTCMonth() !== prev.getUTCMonth() ? fmt(mon, { month: "short" }) : ""}</span>`;
+  }
+  ["M", "", "W", "", "F", "", "S"].forEach((l, r) => (html += `<span class="wl" style="grid-row:${r + 2}">${l}</span>`));
+  const cells = [];
+  for (let k = 0; k < 84; k++) {
+    const date = new Date(first.getTime() + k * 864e5), d = byTime.get(date.getTime());
+    const col = Math.floor(k / 7) + 2, row = (k % 7) + 2;
+    if (!d) { html += `<span class="day future" style="grid-column:${col};grid-row:${row}" aria-hidden="true"></span>`; continue; }
+    const label = `${fmt(date, { weekday: "long", day: "numeric", month: "long" })}: ${d.status || "no check-in"}`;
+    html += `<button type="button" class="day c-${d.status || "none"}${d.today ? " today" : ""}" data-i="${d.i}" aria-pressed="false" aria-label="${label}" style="grid-column:${col};grid-row:${row};--d:${(col - 2) * 32}ms"></button>`;
+  }
+  weeks.innerHTML = html;
+  const dayEls = $$(".day[data-i]", weeks);
+  const inGrid = DAYS.filter((d) => d.date >= first);
+  const MIN = 5;
+  const sel = $("#act-lens");
+  for (const a of ACTS) sel.insertAdjacentHTML("beforeend", `<option>${esc(a.a)}</option>`);
+  const pct = (a, b) => (b ? a / b : 0);
+  function analyse(lens) {
+    const checked = inGrid.filter((d) => d.status && !d.today);
+    const logged = inGrid.filter((d) => d.used !== null && !d.today && d.status);
+    if (lens === "all") {
+      const b = checked.filter(bad).length;
+      return { test: () => true, fig: `${b} of ${checked.length}`, unit: "checked-in days were Amber or Red", say: `${checked.length - b} were Green. ${inGrid.filter((d) => !d.status).length} days have no check-in and are left out.`, step: "Open the last 12 weeks in History" };
+    }
+    if (lens === "sleep") {
+      const s = checked.filter((d) => d.sleep), o = checked.filter((d) => !d.sleep);
+      return { test: (d) => d.sleep, n: s.length, m: o.length, fig: `${s.filter(bad).length} of ${s.length}`, unit: "days after poor sleep were Amber or Red", say: `On other days it was <b>${o.filter(bad).length} of ${o.length}</b>. A pattern in your record, not a cause.`, step: "See these days in History" };
+    }
+    if (lens === "over") {
+      const o = logged.filter((d) => d.over), s = logged.filter((d) => d.over && d.sleep).length;
+      return { test: (d) => d.over, n: o.length, m: logged.length - o.length, fig: `${o.length}`, unit: `of ${logged.length} logged days went over Allowance`, say: `${s} of them were also poor-sleep days. Last 4 weeks: ${o.filter((d) => d.i >= 62).length}; the 4 before: ${o.filter((d) => d.i >= 34 && d.i < 62).length}.`, step: "See these days in History" };
+    }
+    if (lens === "episode") {
+      const e = inGrid.filter((d) => d.ep), r = e.filter((d) => d.status === "red").length;
+      return { test: (d) => d.ep, n: e.length, m: inGrid.length - e.length, fig: `${e.length}`, unit: "Episodes started in 12 weeks", say: `${r} of them on a Red day. Tap a day to see when.`, step: "Open these Episodes" };
+    }
+    const act = ACTS.find((x) => x.a === lens);
+    const w = logged.filter((d) => act.days.has(d.i)), wo = logged.filter((d) => !act.days.has(d.i));
+    const wOver = w.filter((d) => d.over).length, woOver = wo.filter((d) => d.over).length;
+    const higher = pct(wOver, w.length) > pct(woOver, wo.length) + 0.1;
+    return { test: (d) => act.days.has(d.i), n: w.length, m: wo.length, fig: `${wOver} of ${w.length}`, unit: `days with ${act.a} went over Allowance`,
+      say: `On days without it, <b>${woOver} of ${wo.length}</b>.${act.c > 0 && higher ? " Your list has lighter options in the same group." : ""} A pattern in your record, not a cause.`, step: act.c > 0 && higher ? `Compare lighter options to ${act.a}` : "See these days in History" };
+  }
+  let lensNow = null, figWas = 0;
+  function lens(name) {
+    lensNow = name;
+    $$("#lenses [role=radio]").forEach((b) => { const on = b.dataset.lens === name; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; });
+    sel.classList.toggle("on", !["all", "sleep", "over", "episode"].includes(name));
+    if (["all", "sleep", "over", "episode"].includes(name)) sel.value = "";
+    const r = analyse(name);
+    weeks.classList.toggle("lensed", name !== "all");
+    dayEls.forEach((el) => el.classList.toggle("hit", r.test(DAYS[+el.dataset.i])));
+    const thin = r.n !== undefined && (r.n < MIN || r.m < MIN);
+    const lead = parseInt(r.fig, 10);
+    $("#finding").innerHTML = thin
+      ? `<div class="ans"><span class="unit"><b>Not enough days yet.</b></span></div><p class="say">This needs at least ${MIN} matching days and ${MIN} others to compare. There ${r.n === 1 ? "is" : "are"} ${r.n} so far; the grid still shows them.</p>`
+      : `<div class="ans"><span class="fig"><span id="figlead">${figWas}</span>${esc(r.fig.slice(String(lead).length))}</span><span class="unit">${esc(r.unit)}</span></div><p class="say">${r.say}</p>`;
+    if (!thin) { countUp($("#figlead"), lead, figWas); figWas = lead; }
+    $("#rec-step").textContent = r.step;
+    $$("#fb button").forEach((b) => b.setAttribute("aria-pressed", "false"));
+    $("#fb span").textContent = "Is this useful?";
+  }
+  $("#lenses").addEventListener("click", (e) => { const b = e.target.closest("[role=radio]"); if (b) lens(b.dataset.lens); });
+  $("#lenses").addEventListener("keydown", (e) => {
+    const all = $$("#lenses [role=radio]"), i = all.indexOf(document.activeElement);
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d || i < 0) return;
+    const n = all[(i + d + all.length) % all.length]; n.focus(); lens(n.dataset.lens); e.preventDefault();
+  });
+  sel.addEventListener("change", () => { if (sel.value) lens(sel.value); else lens("all"); });
+  weeks.addEventListener("click", (e) => {
+    const c = e.target.closest(".day[data-i]"); if (!c) return;
+    const open = c.getAttribute("aria-pressed") !== "true";
+    dayEls.forEach((x) => x.setAttribute("aria-pressed", "false"));
+    const note = $("#daynote"); note.hidden = !open; if (!open) return;
+    c.setAttribute("aria-pressed", "true");
+    const d = DAYS[+c.dataset.i];
+    const acts = ACTS.filter((a) => a.days.has(d.i)).map((a) => a.a);
+    const used = d.today ? "2 used so far of 7" : d.used === null ? "Nothing logged" : `${d.used} used of ${d.allowance}${d.over ? `, ${d.used - d.allowance} over` : ""}`;
+    note.innerHTML = `<b>${fmt(d.date, { weekday: "long", day: "numeric", month: "long" })}</b><br>${d.status ? cap(d.status) : "No check-in"}${d.sleep ? " · Slept badly" : ""}${d.ep ? " · Episode started" : ""} · ${used}${acts.length ? `<br><span class="fine">${acts.map(esc).join(", ")}</span>` : ""} <button class="link" type="button">Open this day</button>`;
+  });
+  $("#fb").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    $$("#fb button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    $("#fb span").textContent = b.dataset.fb === "no" ? "Hidden from your Dashboard. It stays in Insights, and you can bring it back there." : "Thanks. Findings like this will come first.";
+  });
+  lens("sleep");
+})();
+</script>

@@ -33,11 +33,11 @@
     <link rel="stylesheet" href="/planner.css" />
     <link rel="stylesheet" href="/tools.css" />
   </head>
-  <body class="app-shell app-loading" data-view="today">
+  <body class="app-shell app-loading" data-view="dashboard">
     <a class="app-skip" href="#view-heading">Skip to your dashboard</a>
     <div class="wrap">
       <header>
-        <a class="title" id="brand-home" href="/#today" aria-label="Jiggered — Today"
+        <a class="title" id="brand-home" href="/#dashboard" aria-label="Jiggered — Dashboard"
           ><img src="/icon.svg" alt="" width="36" height="36" />
           <div><span class="app-wordmark">jiggered.</span><span class="date" id="today"></span></div
         ></a>
@@ -82,8 +82,10 @@
       <div class="dashboard-masthead">
         <div>
           <p class="dashboard-eyebrow">YOUR OWN RHYTHM</p>
-          <h1 id="view-heading" tabindex="-1">A little space for today.</h1>
-          <p id="view-description">Check in, make room for rest, and take the day at your pace.</p>
+          <h1 id="view-heading" tabindex="-1">Where things stand.</h1>
+          <p id="view-description">
+            What today allows, what is coming up, and what your record shows.
+          </p>
         </div>
         <div class="dashboard-emblem" aria-hidden="true">
           <svg viewBox="0 0 100 100" fill="none">
@@ -96,10 +98,22 @@
       <nav role="tablist" id="tabs" aria-label="Main views">
         <button
           role="tab"
-          id="t-today"
-          aria-controls="today-panel"
+          id="t-dashboard"
+          aria-controls="dashboard-panel"
           tabindex="0"
           aria-selected="true"
+          data-tab="dashboard"
+          data-heading="Where things stand."
+          data-description="What today allows, what is coming up, and what your record shows."
+        >
+          Dashboard
+        </button>
+        <button
+          role="tab"
+          id="t-today"
+          aria-controls="today-panel"
+          tabindex="-1"
+          aria-selected="false"
           data-tab="today"
           data-heading="A little space for today."
           data-description="Check in, make room for rest, and take the day at your pace."
@@ -170,7 +184,9 @@
 
       <p class="view-loading meta" role="status">Opening your saved view…</p>
 
-      <section role="tabpanel" aria-labelledby="t-today" id="today-panel">
+      <section role="tabpanel" aria-labelledby="t-dashboard" id="dashboard-panel"></section>
+
+      <section role="tabpanel" aria-labelledby="t-today" id="today-panel" hidden>
         <div
           id="today-capture"
           class="quick-capture"

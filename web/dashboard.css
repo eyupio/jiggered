@@ -773,3 +773,305 @@
     grid-column: 1 / -1;
   }
 }
+
+/* ---- Dashboard tab: three answers, each one figure, one sentence and one next step ---- */
+#dashboard-panel {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 720px;
+}
+.dash-answers {
+  display: grid;
+  gap: var(--space-4);
+}
+.dash-card {
+  gap: var(--space-2-5);
+}
+.dash-card.is-warn {
+  border-color: color-mix(in srgb, var(--amber) 55%, var(--line));
+}
+.app-shell .dash-ask {
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.app-shell .dash-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  margin: 0;
+  line-height: var(--leading-tight);
+}
+.dash-figure {
+  font-family: var(--display);
+  font-size: var(--text-5xl);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+.app-shell .dash-say {
+  margin: 0;
+  color: var(--muted);
+  line-height: var(--leading-snug);
+}
+.dash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2-5);
+}
+.dash-step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.dash-step::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.is-warn .dash-step::before {
+  background: var(--amber);
+}
+.dash-step:hover {
+  text-decoration: underline;
+}
+.dash-record > .dash-step {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2-5);
+}
+.dash-back {
+  justify-self: start;
+}
+
+/* The breakdown behind an answer. Bars are a share of the card's largest value. */
+.dash-rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+.dash-rows > div,
+.dash-day-row {
+  display: grid;
+  grid-template-columns: minmax(7em, 1fr) 2fr auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+.dash-rows dd {
+  display: contents;
+}
+.dash-rows b {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.dash-bar {
+  display: block;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--spent);
+  overflow: hidden;
+}
+.dash-bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform: scaleX(var(--share, 0));
+  transform-origin: left;
+}
+.dash-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1-5);
+}
+.dash-day-row {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-1-5) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dash-day-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.dash-day-row .dash-bar i {
+  background: color-mix(in srgb, var(--amber) 70%, var(--surface));
+}
+
+/* The record: filters over a 12-week grid, a column per week, Monday at the top. */
+.dash-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+.dash-lenses {
+  display: contents;
+}
+.dash-lens,
+.dash-activity select {
+  min-height: 36px;
+  padding: var(--space-1-5) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+.dash-lens[aria-checked="true"],
+.dash-activity select.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
+.dash-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr;
+  column-gap: var(--space-1-5);
+  row-gap: var(--space-1);
+  max-width: 440px;
+}
+.dash-months {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 3px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dash-weekdays {
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  gap: 3px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  align-items: center;
+}
+.dash-weeks {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  grid-template-rows: repeat(7, auto);
+  grid-auto-flow: column;
+  gap: 3px;
+}
+.dash-day {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: var(--tone, var(--spent));
+  cursor: pointer;
+  transition:
+    opacity var(--dur-slow) var(--ease),
+    transform var(--dur-slow) var(--ease);
+  transition-delay: var(--wave, 0ms);
+}
+.dash-day.green,
+.dash-swatch.green {
+  --tone: color-mix(in srgb, var(--green) 80%, var(--surface));
+}
+.dash-day.amber,
+.dash-swatch.amber {
+  --tone: color-mix(in srgb, var(--amber) 82%, var(--surface));
+}
+.dash-day.red,
+.dash-swatch.red {
+  --tone: color-mix(in srgb, var(--red) 86%, var(--surface));
+}
+.dash-day.none,
+.dash-swatch.none {
+  --tone: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.dash-day.is-today {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.dash-day[aria-pressed="true"] {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+.dash-weeks.is-lensed .dash-day:not(.is-hit) {
+  opacity: 0.22;
+  transform: scale(0.72);
+  filter: saturate(0.2);
+}
+.dash-weeks.is-quiet .dash-day {
+  transition: none;
+}
+.dash-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.dash-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--tone);
+  vertical-align: -1px;
+}
+.dash-daynote {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2-5) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.app-shell .dash-daynote p {
+  margin: 0;
+  line-height: var(--leading-snug);
+}
+.dash-daynote .x {
+  justify-self: start;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-day,
+  .dash-lens {
+    transition: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}

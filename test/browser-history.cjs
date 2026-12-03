@@ -171,6 +171,16 @@ runBrowser({ name: "history", portEnv: "JIGGERED_HISTORY_PORT" }, async (harness
     [DAYS, EPISODES],
   );
 
+  // Ready-made findings over the whole period, each with a next step that opens the right tab.
+  const finding = page.locator('.finding:has([data-finding-go="dashboard:sleep"])');
+  assert.match(
+    await finding.locator("h4").textContent(),
+    /^\d+ of \d+ days with Poor sleep were Amber or Red$/,
+  );
+  await finding.locator("button").click();
+  assert.equal(await page.evaluate(() => document.body.dataset.view), "dashboard");
+  assert.equal(await page.locator('[data-lens="sleep"]').getAttribute("aria-checked"), "true");
+  await page.locator("#t-history").click();
   assert.equal(await page.locator('[data-chart="combined"] svg').count(), 1);
   assert.match(
     await page.locator(".energy-report").textContent(),
