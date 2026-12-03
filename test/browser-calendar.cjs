@@ -1009,6 +1009,19 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
     assert.equal(await control.textContent(), "Exit");
     assert.equal(await control.getAttribute("aria-label"), "Exit the maximised timeline view");
     assert.equal(await summary.getAttribute("aria-hidden"), "true");
+    assert.ok(
+      !(
+        await summary.locator("h2").evaluate((el) => getComputedStyle(el, "::before").content)
+      ).includes("▾"),
+      "the view is not shown as a collapsible panel",
+    );
+    assert.equal(await summary.evaluate((el) => getComputedStyle(el).cursor), "default");
+    const summaryBox = await box(summary),
+      bodyBox = await box(page.locator("#today-timeline-panel > .history-section-body"));
+    assert.ok(
+      Math.abs(summaryBox.x - bodyBox.x) <= 1,
+      "the heading lines up with the board column instead of the viewport edge",
+    );
     assert.equal(
       await page.evaluate(() => document.activeElement.id),
       "today-timeline-maximise",
