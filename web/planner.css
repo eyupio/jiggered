@@ -887,6 +887,35 @@
   border-radius: 50%;
   background: var(--red);
 }
+/* Overdrive: in the maximised view the now dot sends out one slow, quiet ring, so the live edge of the day reads
+   without pulling attention. It is decoration only, and motion can be switched off. */
+.today-timeline-panel.is-maximised .cal-now::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--red);
+  border-radius: 50%;
+  animation: now-breathe 3.2s var(--ease) infinite;
+}
+@keyframes now-breathe {
+  0% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-timeline-panel.is-maximised .cal-now::after {
+    display: none;
+  }
+}
 .cal-chip {
   display: inline-flex;
   align-items: center;
@@ -1135,5 +1164,105 @@
     padding-inline: 0;
     font-size: var(--text-xs);
     letter-spacing: 0;
+  }
+}
+
+/* The Maximise control sits beside the help, and the same panel becomes a viewport-filling view. */
+.timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+.timeline-head > .meta {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+}
+@media (max-width: 700px) {
+  /* A long help line should not centre the control halfway down its side. */
+  .timeline-head {
+    align-items: flex-start;
+  }
+}
+#today-timeline-maximise {
+  margin-left: auto;
+  min-height: 44px;
+}
+.today-timeline-panel.is-maximised {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0)
+    env(safe-area-inset-left, 0);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--surface);
+  overflow: hidden;
+}
+.today-timeline-panel.is-maximised > summary {
+  flex: none;
+  width: min(100%, 820px);
+  margin-inline: auto;
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  cursor: default;
+  pointer-events: none;
+}
+/* The panel cannot be collapsed while it is maximised, so the disclosure marker would lie. */
+.today-timeline-panel.is-maximised > summary h2::before {
+  content: "";
+}
+.today-timeline-panel.is-maximised > .history-section-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(100%, 820px);
+  min-height: 0;
+  margin-inline: auto;
+  padding: 0 var(--space-4) var(--space-4);
+}
+.today-timeline-panel.is-maximised #today-board {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.today-timeline-panel.is-maximised #today-board .cal-inner {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.today-timeline-panel.is-maximised #today-board .cal-scroll {
+  flex: 1 1 auto;
+  max-height: none;
+  min-height: 0;
+}
+@media (min-width: 701px) {
+  /* A long list of activities scrolls on its own, so the board keeps the rest of the viewport. */
+  .today-timeline-panel.is-maximised #today-palette {
+    max-height: min(34vh, 240px);
+    overflow-y: auto;
+  }
+}
+@media (max-width: 700px) {
+  /* One horizontally scrolling row of activities leaves the board the rest of the height. */
+  .today-timeline-panel.is-maximised #today-palette {
+    flex-flow: row nowrap;
+    overflow-x: auto;
+  }
+  .today-timeline-panel.is-maximised #today-palette h3 {
+    flex: none;
+    align-self: center;
+  }
+  .today-timeline-panel.is-maximised #today-palette .cal-preset {
+    flex: none;
   }
 }

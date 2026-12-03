@@ -977,6 +977,233 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
     await context.close();
   }
 
+  // ---------------- Today: the maximised timeline, the same board filling the viewport ----------------
+  {
+    const T = "#today-board";
+    const { page, context, docs, errors } = await openApp(
+      { viewport: { width: 1440, height: 1000 } },
+      "today",
+      loggedDay(),
+    );
+    const panel = page.locator("#today-timeline-panel"),
+      control = page.locator("#today-timeline-maximise"),
+      summary = page.locator("#today-timeline-panel > summary"),
+      find = (id) => docs["d-" + today].body.entries.find((e) => e.id === id);
+    await control.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => scrollY);
+    assert.equal(
+      await page
+        .locator(`${T} .cal-now`)
+        .evaluate((el) => getComputedStyle(el, "::after").animationName),
+      "none",
+      "the overdrive moment is confined to the maximised view",
+    );
+    await control.click();
+    assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), true);
+    assert.equal(await panel.getAttribute("role"), "dialog");
+    assert.equal(await panel.getAttribute("aria-modal"), "true");
+    assert.equal(
+      await panel.getAttribute("aria-label"),
+      "Your day on a timeline",
+      "the view is announced",
+    );
+    const boxed = await box(panel),
+      viewport = page.viewportSize();
+    assert.ok(
+      Math.abs(boxed.width - viewport.width) <= 1 && Math.abs(boxed.height - viewport.height) <= 1,
+      "it fills the viewport",
+    );
+    assert.equal(await control.textContent(), "Exit");
+    assert.equal(await control.getAttribute("aria-label"), "Exit the maximised timeline view");
+    assert.equal(await summary.getAttribute("aria-hidden"), "true");
+    assert.ok(
+      !(
+        await summary.locator("h2").evaluate((el) => getComputedStyle(el, "::before").content)
+      ).includes("▾"),
+      "the view is not shown as a collapsible panel",
+    );
+    assert.equal(await summary.evaluate((el) => getComputedStyle(el).cursor), "default");
+    const summaryBox = await box(summary),
+      bodyBox = await box(page.locator("#today-timeline-panel > .history-section-body"));
+    assert.ok(
+      Math.abs(summaryBox.x - bodyBox.x) <= 1,
+      "the heading lines up with the board column instead of the viewport edge",
+    );
+    assert.equal(
+      await page.evaluate(() => document.activeElement.id),
+      "today-timeline-maximise",
+      "focus moves to the exit control",
+    );
+    assert.equal(
+      await page.evaluate(() => getComputedStyle(document.documentElement).overflow),
+      "hidden",
+      "the page behind does not scroll",
+    );
+
+    // Overdrive: the now dot breathes only in the maximised view, and stops when motion is not wanted.
+    const nowRing = () =>
+      page.locator(`${T} .cal-now`).evaluate((el) => getComputedStyle(el, "::after").animationName);
+    assert.equal(await nowRing(), "now-breathe", "the now dot breathes in the maximised view");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(
+      await page.locator(`${T} .cal-now`).evaluate((el) => getComputedStyle(el, "::after").display),
+      "none",
+      "the overdrive motion is off under reduced motion",
+    );
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    assert.equal(await nowRing(), "now-breathe");
+
+    // A keyboard move works on the same board, and the maximised state survives the repaint.
+    await block(page, "log:l1", T).focus();
+    await page.keyboard.press("ArrowDown");
+    await until(() => find("l1").t === "09:45", "arrows move a block in the maximised view");
+    assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), true);
+    await undo(page);
+    await until(() => find("l1").t === "09:30", "undo restores the time");
+
+    // A remove confirmation is a native modal: Tab stays inside it and Escape dismisses only the dialog.
+    await block(page, "log:l1", T).focus();
+    await page.keyboard.press("Delete");
+    const confirm = page.locator("dialog.confirm-dialog[open]");
+    await confirm.waitFor({ state: "visible" });
+    await page.keyboard.press("Tab");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.textContent),
+      "Remove",
+      "Tab reaches Remove inside the confirmation",
+    );
+    await page.keyboard.press("Escape");
+    await confirm.waitFor({ state: "detached" });
+    assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), true);
+    assert.ok(find("l1"), "cancelling the confirmation keeps the entry");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.key),
+      `${today}|log:l1`,
+      "focus returns to the block after the confirmation closes",
+    );
+
+    // The entry form opens above the view; closing it leaves the maximised view in place and returns focus.
+    await block(page, "log:l2", T).focus();
+    await page.keyboard.press("Enter");
+    await page.locator("#entry-form").waitFor({ state: "visible" });
+    assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), true);
+    await page.locator("#entry-cancel").click();
+    await page.locator("#entry-form").waitFor({ state: "hidden" });
+    assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), true);
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.key),
+      `${today}|log:l2`,
+      "focus returns to the block the form came from",
+    );
+
+    const exit = () =>
+      page.waitForFunction(
+        () => !document.querySelector("#today-timeline-panel").classList.contains("is-maximised"),
+      );
+
+    // The visible Exit button gives the page back, with the same scroll position and focus on Maximise.
+    await control.click();
+    await exit();
+    assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), false);
+    assert.equal(await panel.getAttribute("role"), null);
+    assert.equal(await summary.getAttribute("aria-hidden"), null);
+    assert.equal(await control.textContent(), "Maximise");
+    assert.equal(await control.getAttribute("aria-label"), "Maximise the timeline view");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "today-timeline-maximise");
+    assert.equal(await page.evaluate(() => scrollY), before, "the scroll position is kept");
+    assert.notEqual(
+      await page.evaluate(() => getComputedStyle(document.documentElement).overflow),
+      "hidden",
+    );
+
+    // Escape exits too.
+    await control.click();
+    await page.keyboard.press("Escape");
+    await exit();
+    assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "today-timeline-maximise");
+
+    // Leaving the tab while maximised releases the view at once instead of animating over the next tab.
+    await control.click();
+    await page.waitForFunction(() =>
+      document.querySelector("#today-timeline-panel").classList.contains("is-maximised"),
+    );
+    await page.evaluate(() => document.querySelector("#t-plan").click());
+    assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), false);
+    assert.notEqual(
+      await page.evaluate(() => getComputedStyle(document.documentElement).overflow),
+      "hidden",
+    );
+
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+
+  // ---------------- Today: the maximised timeline on a phone ----------------
+  {
+    const T = "#today-board";
+    const { page, context, docs, errors } = await openApp(
+      { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true },
+      "today",
+      loggedDay(),
+    );
+    const panel = page.locator("#today-timeline-panel"),
+      control = page.locator("#today-timeline-maximise");
+    assert.equal(await panel.evaluate((d) => d.open), false, "the phone timeline starts closed");
+    await page.locator("#today-timeline-panel > summary").click();
+    await control.click();
+    assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), true);
+    const boxed = await box(panel),
+      viewport = page.viewportSize();
+    assert.ok(
+      Math.abs(boxed.width - viewport.width) <= 1 && Math.abs(boxed.height - viewport.height) <= 1,
+      "it fills the phone viewport",
+    );
+    assert.equal(
+      await page.locator("#today-palette").evaluate((el) => getComputedStyle(el).flexFlow),
+      "row nowrap",
+      "the activities are one row",
+    );
+    assert.ok(
+      await page.locator("#today-palette").evaluate((el) => el.scrollWidth > el.clientWidth),
+      "that row scrolls sideways",
+    );
+    assert.ok(
+      (await box(page.locator(`${T} .cal-scroll`))).height > 420,
+      "the board fills the height instead of the phone's short window",
+    );
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+      "no sideways overflow",
+    );
+
+    // Tap an activity, then a time, in the maximised view.
+    await page.evaluate(() => {
+      document.querySelector("#today-board .cal-scroll").scrollTop = 56;
+    });
+    await page.locator("#today-palette .cal-preset", { hasText: "Deep focus (2 hours)" }).tap();
+    assert.equal(await page.locator("#today-placing").isVisible(), true);
+    const spot = await slot(page, today, 10 * 60 + 50, T);
+    await page.touchscreen.tap(spot.x, spot.y);
+    await until(
+      () => docs["d-" + today].body.entries.some((e) => e.a === "Deep focus (2 hours)"),
+      "tap an activity, then a time, in the maximised view",
+    );
+    const placed = docs["d-" + today].body.entries.find((e) => e.a === "Deep focus (2 hours)");
+    assert.deepEqual([placed.t, placed.dur], ["10:45", 120]);
+
+    await control.click();
+    await page.waitForFunction(
+      () => !document.querySelector("#today-timeline-panel").classList.contains("is-maximised"),
+    );
+    assert.equal(await panel.evaluate((el) => el.classList.contains("is-maximised")), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "today-timeline-maximise");
+
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+
   // ---------------- History on a phone: the glance calendar stays touch-sized ----------------
   {
     const { page, context, errors } = await openApp(
