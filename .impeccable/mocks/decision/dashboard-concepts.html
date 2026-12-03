@@ -1,0 +1,692 @@
+<title>Jiggered Dashboard Concepts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap">
+<style>
+/* Layout: a concept switcher over one working phone-sized dashboard and its design notes, side by side on desktop, stacked on phones. Tokens are Jiggered's own (DESIGN.md, web/dashboard.css). */
+:root {
+  --bg: #f8f9f4; --stage: #eef1e7; --surface: #fffefb; --fg: #203c31; --muted: #52655a; --line: #d9e1d4;
+  --accent: #285c46; --accent-hover: #1c4735; --accent-soft: #edf2e7; --on-accent: #fffefb;
+  --sage: #64825a; --amber: #a77a24; --red: #b55f4b; --red-text: #a14b38;
+  --terra: #b66a32; --terra-text: #9b5526; --terra-soft: #f6e9dd;
+  --spent: #e2e7da; --shadow-ink: #203c31;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+  --ease: cubic-bezier(0.2, 0.6, 0.2, 1); --spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+  --shadow-sm: 0 2px 6px color-mix(in srgb, var(--shadow-ink) 8%, transparent);
+  --shadow-md: 0 4px 12px color-mix(in srgb, var(--shadow-ink) 14%, transparent);
+  --shadow-pop: 0 8px 28px color-mix(in srgb, var(--shadow-ink) 22%, transparent);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #17221c; --stage: #111a15; --surface: #203028; --fg: #eef2e6; --muted: #b4c4b4; --line: #3b4d3f;
+  --accent: #b9d6a4; --accent-hover: #cfe3bf; --accent-soft: #2e4132; --on-accent: #17221c;
+  --sage: #a6c98e; --amber: #e1bb70; --red: #ea9b84; --red-text: #f0a590;
+  --terra: #e0a072; --terra-text: #eab08a; --terra-soft: #3d2f24; --spent: #3b4d3f; --shadow-ink: #000; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #17221c; --stage: #111a15; --surface: #203028; --fg: #eef2e6; --muted: #b4c4b4; --line: #3b4d3f;
+  --accent: #b9d6a4; --accent-hover: #cfe3bf; --accent-soft: #2e4132; --on-accent: #17221c;
+  --sage: #a6c98e; --amber: #e1bb70; --red: #ea9b84; --red-text: #f0a590;
+  --terra: #e0a072; --terra-text: #eab08a; --terra-soft: #3d2f24; --spent: #3b4d3f; --shadow-ink: #000; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--stage); color: var(--fg); font: 400 1rem/1.5 var(--body); -webkit-font-smoothing: antialiased; }
+::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -0.03em; line-height: 1.15; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- Page around the mocks ---------- */
+.page { max-width: 1180px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.intro { display: grid; gap: 10px; margin-bottom: 24px; max-width: 70ch; }
+.intro h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 700; }
+.intro p { color: var(--muted); }
+.switch { display: flex; gap: 6px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; width: fit-content; max-width: 100%; overflow-x: auto; margin-bottom: 24px; box-shadow: var(--shadow-sm); }
+.switch button { border: 0; background: transparent; padding: 10px 16px; border-radius: 10px; min-height: 44px; font-weight: 700; white-space: nowrap; color: var(--muted); transition: background .2s var(--ease), color .2s var(--ease); }
+.switch button span { display: block; font-weight: 400; font-size: .8125rem; }
+.switch button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+.switch button:hover:not([aria-selected="true"]) { color: var(--fg); }
+.concept { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 40px; align-items: start; }
+@media (max-width: 520px) { .switch { display: grid; grid-template-columns: repeat(3, 1fr); width: auto; } .switch button { white-space: normal; padding: 8px; font-size: .875rem; } .switch button span { display: none; } }
+@media (max-width: 860px) { .concept { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
+
+/* ---------- Notes ---------- */
+.notes { display: grid; gap: 22px; padding-top: 8px; max-width: 62ch; }
+.notes h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; }
+.notes .lede { font-size: 1.125rem; color: var(--muted); line-height: 1.55; }
+.notes h3 { font-size: 1.0625rem; font-weight: 650; margin-bottom: 6px; }
+.notes ul { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
+.notes li::marker { color: var(--sage); }
+.notes .try { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.notes .try p + p { margin-top: 6px; }
+.notes .try b { color: var(--accent); }
+.tradeoff { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 520px) { .tradeoff { grid-template-columns: 1fr; } }
+
+/* ---------- Phone frame ---------- */
+.phone { width: 390px; max-width: 100%; height: 820px; overflow: hidden auto; background: var(--bg); border: 1px solid var(--line); border-radius: 28px; box-shadow: var(--shadow-pop); position: sticky; top: 16px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+@media (max-width: 860px) { .phone { height: auto; overflow: visible; position: static; margin: 0 auto; } }
+.app { padding: 18px 16px 28px; display: grid; gap: 14px; }
+.apphead { display: flex; align-items: center; gap: 10px; }
+.apphead .mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; flex: none; }
+.apphead .word { font-family: var(--display); font-weight: 800; font-size: 1.375rem; letter-spacing: -0.05em; }
+.apphead .sync { margin-left: auto; font-size: .8125rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.apphead .sync i { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); }
+.apphead .avatar { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--accent-soft); display: grid; place-items: center; font-weight: 700; color: var(--accent); font-size: .875rem; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+.tabs span { padding: 8px 12px; border-radius: 999px; font-size: .875rem; color: var(--muted); white-space: nowrap; }
+.tabs span.on { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.dayline h1 { font-size: 1.75rem; font-weight: 700; }
+.dayline p { color: var(--muted); font-size: .9375rem; margin-top: 4px; }
+.sample { font-size: .75rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 999px; padding: 2px 8px; width: fit-content; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 12px; }
+.panel h2 { font-size: 1.1875rem; font-weight: 650; }
+.panel .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.meta { font-size: .8125rem; color: var(--muted); }
+.btn { border: 1px solid transparent; border-radius: 10px; min-height: 44px; padding: 10px 14px; font-weight: 700; font-size: .9375rem; text-align: left; transition: background .15s var(--ease), transform .15s var(--ease), border-color .15s var(--ease); }
+.btn:active { transform: scale(.98); }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: var(--accent-hover); }
+.btn.secondary { background: var(--surface); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.btn.secondary:hover { background: var(--accent-soft); }
+.btn.ghost { background: transparent; color: var(--muted); padding-inline: 8px; }
+.btn.ghost:hover { color: var(--fg); }
+.btn small { display: block; font-weight: 400; font-size: .8125rem; opacity: .85; }
+.link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 32px; }
+
+.status { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.status::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--dot, var(--line)); }
+.s-green { --dot: var(--sage); } .s-amber { --dot: var(--amber); } .s-red { --dot: var(--red); }
+
+.checkrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.checkrow .chip { display: flex; align-items: center; gap: 10px; background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; min-height: 44px; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; font-size: .875rem; color: var(--muted); min-height: 44px; cursor: pointer; }
+.toggle input { appearance: none; width: 38px; height: 22px; border-radius: 999px; background: var(--spent); position: relative; margin: 0; cursor: pointer; transition: background .2s var(--ease); }
+.toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-sm); transition: transform .2s var(--ease); }
+.toggle input:checked { background: var(--accent); }
+.toggle input:checked::after { transform: translateX(16px); }
+
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.act { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 12px; min-height: 48px; font-size: .9375rem; text-align: left; transition: border-color .15s var(--ease), background .15s var(--ease), transform .15s var(--ease); }
+.act:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.act:active { transform: scale(.97); }
+.cost { font-variant-numeric: tabular-nums; font-weight: 700; font-size: .875rem; color: var(--muted); white-space: nowrap; }
+.cost.plus { color: var(--sage); }
+
+.episode { display: flex; gap: 12px; align-items: flex-start; }
+.episode .pip { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--terra); margin-top: 7px; flex: none; }
+.episode .row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 2px; }
+
+.toast { position: sticky; bottom: 12px; margin: 0 4px; background: var(--fg); color: var(--bg); border-radius: 12px; padding: 10px 12px 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .9375rem; box-shadow: var(--shadow-pop); transition: opacity .25s var(--ease), transform .25s var(--ease); }
+.toast[data-off] { opacity: 0; transform: translateY(12px); pointer-events: none; }
+.toast button { background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 36px; }
+
+.hatch { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, transparent) 0 2px, transparent 2px 6px); background-color: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+
+/* ---------- A: Week horizon ---------- */
+.horizon { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; }
+.hcol { display: grid; gap: 6px; justify-items: center; text-align: center; }
+.hcol .top { font-size: .75rem; font-weight: 700; font-variant-numeric: tabular-nums; min-height: 2.4em; display: grid; align-content: end; line-height: 1.2; }
+.hcol .top.over { color: var(--terra-text); }
+.hcol .top.free { color: var(--accent); }
+.vessel { position: relative; width: 100%; height: 176px; }
+.vessel .rim { position: absolute; left: 0; right: 0; bottom: 0; border: 1.5px solid var(--line); border-top-style: dashed; border-radius: 4px 4px 8px 8px; background: var(--bg); transition: height .45s var(--spring); }
+.vessel .stack { position: absolute; left: 3px; right: 3px; bottom: 3px; display: flex; flex-direction: column-reverse; gap: 2px; }
+.seg { border-radius: 3px; transition: height .45s var(--spring), background .3s var(--ease); min-height: 0; }
+.seg.used { background: var(--sage); }
+.seg.past { background: color-mix(in srgb, var(--sage) 70%, var(--surface)); }
+.vessel .overband { position: absolute; left: -2px; right: -2px; border: 2px solid var(--terra); border-bottom: 0; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--terra) 10%, transparent); pointer-events: none; transition: height .45s var(--spring), bottom .45s var(--spring), opacity .3s var(--ease); }
+.hcol.today .vessel .rim { border-color: var(--accent); border-width: 2px; }
+.hcol .lbl { font-size: .75rem; line-height: 1.25; color: var(--muted); }
+.hcol .lbl b { display: block; color: var(--fg); font-size: .8125rem; }
+.hcol.today .lbl b { color: var(--accent); }
+.hcol .sw { font-size: .6875rem; }
+.hcol .sw.status { flex-direction: column; gap: 3px; }
+.hcol .sw.status::before { width: 7px; height: 7px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .75rem; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+.legend .l-over { border: 2px solid var(--terra); background: color-mix(in srgb, var(--terra) 10%, transparent); }
+.nextstep { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 22%, var(--line)); }
+.nextstep h2 { font-size: 1.3125rem; }
+.nextstep .opts { display: grid; gap: 8px; }
+.nextstep .why { font-size: .9375rem; line-height: 1.55; }
+.nextstep .fine { font-size: .8125rem; color: var(--muted); }
+::view-transition-group(*) { animation-duration: .55s; animation-timing-function: var(--spring); }
+
+/* ---------- B: Patterns first ---------- */
+.todaybar { display: grid; gap: 10px; }
+.todaybar .meter { height: 12px; border-radius: 999px; background: var(--spent); overflow: hidden; display: flex; }
+.todaybar .meter i { display: block; height: 100%; }
+.todaybar .line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.todaybar .big { font-family: var(--display); font-size: 1.75rem; font-weight: 700; letter-spacing: -0.03em; }
+.lenses { display: flex; flex-wrap: wrap; gap: 6px; }
+.lens { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 14px; min-height: 40px; font-size: .875rem; white-space: nowrap; font-weight: 700; color: var(--muted); transition: all .2s var(--ease); }
+.lens[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal .wd { font-size: .6875rem; text-align: center; color: var(--muted); font-weight: 700; padding-bottom: 2px; }
+.cell { position: relative; aspect-ratio: 1; border-radius: 8px; border: 0; padding: 0; display: grid; place-items: center; font-size: .8125rem; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--tone); color: var(--tone-ink); transition: transform .35s var(--spring), opacity .35s var(--ease), filter .35s var(--ease), box-shadow .2s var(--ease); transition-delay: var(--d, 0ms); }
+.cell.c-green { --tone: color-mix(in srgb, var(--sage) 78%, var(--surface)); --tone-ink: var(--on-accent); }
+.cell.c-amber { --tone: color-mix(in srgb, var(--amber) 80%, var(--surface)); --tone-ink: #1d2624; }
+.cell.c-red { --tone: color-mix(in srgb, var(--red) 85%, var(--surface)); --tone-ink: #fff; }
+.cell.c-none { --tone: var(--surface); --tone-ink: var(--muted); border: 1.5px dashed var(--line); }
+:root[data-theme="dark"] .cell.c-red, :root[data-theme="dark"] .cell.c-green { --tone-ink: #17221c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cell.c-red, :root:not([data-theme="light"]) .cell.c-green { --tone-ink: #17221c; } }
+.cell .zz { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .75; }
+.cell .ep { position: absolute; bottom: 4px; left: 50%; width: 14px; height: 2.5px; margin-left: -7px; border-radius: 2px; background: currentColor; opacity: .8; }
+.cell.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.cal.lensed .cell:not(.hit) { opacity: .22; transform: scale(.82); filter: saturate(.2); }
+.cal.lensed .cell.hit { transform: scale(1.06); box-shadow: var(--shadow-md); }
+.cell[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+.cell:empty.blank { visibility: hidden; }
+.calkey { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .75rem; color: var(--muted); }
+.calkey i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.finding { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 6px; min-height: 108px; }
+.finding .figure { font-family: var(--display); font-size: 2.25rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.finding .figure small { font-size: 1rem; font-family: var(--body); font-weight: 400; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
+.dayinfo { background: var(--bg); border-radius: 10px; padding: 10px 12px; font-size: .875rem; }
+.worth { display: grid; gap: 0; }
+.worth li { list-style: none; padding: 14px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+.worth li:first-child { border-top: 0; padding-top: 4px; }
+.worth ul { padding: 0; margin: 0; }
+.worth h3 { font-size: 1rem; font-weight: 650; letter-spacing: -0.02em; }
+.worth p { font-size: .875rem; color: var(--muted); line-height: 1.5; }
+.worth .btn { justify-self: start; min-height: 40px; padding: 8px 12px; font-size: .875rem; }
+.periodsel { font: inherit; font-size: .875rem; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 6px 8px; min-height: 36px; }
+
+/* ---------- C: Day ledger ---------- */
+.ledger { display: grid; gap: 10px; }
+.readout { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.readout .big { font-family: var(--display); font-weight: 750; font-size: 3.625rem; line-height: .95; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.readout .of { color: var(--muted); font-size: 1rem; }
+.ruler { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 3px; }
+.pc { height: 34px; border-radius: 5px; position: relative; transition: background .3s var(--ease), border-color .3s var(--ease), opacity .3s var(--ease); }
+.pc.avail { background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.pc.used { background: var(--sage); }
+.pc.plan { border: 1.5px solid color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.pc.lost { background: transparent; border: 1.5px dashed var(--line); }
+.pc.lost::after { content: ""; position: absolute; inset: 50% 4px auto; height: 1.5px; background: var(--muted); opacity: .5; transform: rotate(-35deg); }
+.pc.over { border: 1.5px solid var(--terra); background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--terra) 50%, transparent) 0 2px, transparent 2px 6px); }
+.pc.ghost { visibility: hidden; }
+.pc.pop { animation: pop .5s var(--spring); }
+@keyframes pop { 0% { transform: scale(.4); } 100% { transform: scale(1); } }
+.rulerscale { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 3px; font-size: .6875rem; color: var(--muted); }
+.rulerscale span { grid-column: span var(--n); border-top: 1.5px solid var(--line); padding-top: 4px; }
+.rulerscale .o { color: var(--terra-text); border-color: var(--terra); }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .875rem; color: var(--muted); }
+.facts b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.timeline { display: grid; gap: 0; padding: 0; margin: 0; }
+.timeline li { list-style: none; display: grid; grid-template-columns: 48px 14px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; min-height: 52px; position: relative; }
+.timeline li::before { content: ""; position: absolute; left: 64px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.timeline li.note::before { display: none; }
+.timeline li:first-child::before { top: 50%; } .timeline li:last-child::before { bottom: 50%; }
+.timeline .t { font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.timeline .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); position: relative; z-index: 1; }
+.timeline .rec .dot { border-color: var(--sage); background: var(--sage); }
+.timeline .nm { font-weight: 700; font-size: .9375rem; }
+.timeline .nm small { display: block; font-weight: 400; color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.timeline .now { min-height: 30px; }
+.timeline .now .dot { width: 10px; height: 10px; margin-left: 2px; background: var(--accent); border-color: var(--accent); }
+.timeline .now .nm { font-size: .8125rem; color: var(--accent); }
+.timeline li.cross .dot { border-color: var(--terra); }
+.timeline li.cross .nm small { color: var(--terra-text); font-weight: 700; }
+.crossnote { grid-column: 3 / -1; margin: 2px 0 12px; background: var(--terra-soft); border: 1px solid color-mix(in srgb, var(--terra) 30%, var(--line)); border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
+.crossnote p { font-size: .875rem; line-height: 1.5; }
+.crossnote .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.crossnote .btn { min-height: 40px; padding: 8px 12px; font-size: .875rem; }
+.flyer { position: fixed; width: 22px; height: 30px; border-radius: 5px; background: var(--sage); pointer-events: none; z-index: 50; box-shadow: var(--shadow-md); }
+.flyer.plus { background: var(--accent-soft); border: 1.5px solid var(--sage); }
+.weekdots { display: flex; justify-content: space-between; gap: 4px; }
+.weekdots span { display: grid; gap: 3px; justify-items: center; font-size: .6875rem; color: var(--muted); flex: 1; }
+.weekdots i { width: 100%; height: 8px; border-radius: 4px; background: var(--dot, var(--spent)); }
+.weekdots span.t b { color: var(--accent); }
+.weekdots span.f i { background: transparent; border: 1.5px dashed var(--line); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; transition-delay: 0ms !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+</style>
+
+<div class="page">
+  <div class="intro">
+    <h1>Three dashboards for Jiggered</h1>
+    <p>Each concept replaces the Today page and keeps the check-in and activity logging on it. All three use the same fictional account on Thursday 19 November at 11:00: Amber check-in, 5 of 7 points Remaining, and a plan that needs 9. Each phone is live, so try the highlighted interaction.</p>
+  </div>
+
+  <div class="switch" role="tablist" aria-label="Concepts">
+    <button role="tab" id="tab-horizon" aria-controls="horizon" aria-selected="true">A. Week horizon<span>Today inside the week</span></button>
+    <button role="tab" id="tab-patterns" aria-controls="patterns" aria-selected="false" tabindex="-1">B. Patterns first<span>What your records show</span></button>
+    <button role="tab" id="tab-ledger" aria-controls="ledger" aria-selected="false" tabindex="-1">C. Day ledger<span>The rest of today, hour by hour</span></button>
+  </div>
+
+  <!-- ================= A ================= -->
+  <section class="concept" id="horizon" role="tabpanel" aria-labelledby="tab-horizon">
+    <div class="phone" aria-label="Concept A mock dashboard">
+      <div class="app">
+        <div class="apphead"><span class="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fffefb" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="6" width="16" height="12" rx="3"/><path d="M21 10v4"/><path d="M7 10v4"/></svg></span><span class="word">jiggered.</span><span class="sync"><i></i>Saved</span><span class="avatar">S</span></div>
+        <div class="tabs"><span class="on">Today</span><span>Plan</span><span>Episode</span><span>History</span><span>Tools</span></div>
+        <div class="dayline"><h1>Thursday 19 November</h1><p id="a-sub">5 points Remaining. Your plan for today needs 9.</p></div>
+        <span class="sample">Example data</span>
+
+        <div class="checkrow">
+          <span class="chip"><span class="status s-amber">Amber</span><span class="meta">−3 points</span><button class="link" type="button">Change</button></span>
+          <label class="toggle"><input type="checkbox" id="a-sleep">Slept badly</label>
+        </div>
+
+        <div class="panel">
+          <div class="head"><h2>This week</h2><span class="meta">points</span></div>
+          <div class="horizon" id="a-horizon"></div>
+          <div class="legend"><span><i style="background:var(--sage)"></i>Used</span><span><i class="hatch"></i>Planned</span><span><i class="l-over"></i>More than you have</span></div>
+        </div>
+
+        <div class="panel nextstep" id="a-next" aria-live="polite"></div>
+
+        <div class="panel">
+          <div class="episode"><span class="pip"></span><div><b>Light sensitivity is Ongoing</b><p class="meta">Since yesterday at 17:30</p><div class="row"><button class="link" type="button">Add an end time</button><button class="link" type="button">Add detail</button></div></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="head"><h2>Log an activity</h2><button class="link" type="button">Edit</button></div>
+          <div class="acts" data-log="a">
+            <button class="act" type="button" data-c="-1">Make breakfast <span class="cost">−1</span></button>
+            <button class="act" type="button" data-c="-2">Shower <span class="cost">−2</span></button>
+            <button class="act" type="button" data-c="1">Rest lying down <span class="cost plus">+1</span></button>
+            <button class="act" type="button" data-c="2">Nap <span class="cost plus">+2</span></button>
+          </div>
+          <button class="btn secondary" type="button">Something changed<small>Records a symptom at the time now</small></button>
+        </div>
+        <div class="toast" data-off id="a-toast" role="status"><span></span><button type="button">Undo</button></div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <h2>A. Week horizon</h2>
+      <p class="lede">Today is one column in a seven-day horizon. Past days show what was used against each Allowance; future days show what the Plan already holds. The next step is about balancing the week, not just getting through today.</p>
+      <div class="try"><p><b>Try it:</b> tap <b>Move Food shop to Friday</b>. The Food shop block travels from Thursday's column into Friday's, both columns settle to their new levels, and the next step rewrites itself. Undo puts it back.</p><p class="meta">Overdrive: the View Transitions API morphs the same planned block between columns with a spring. Browsers without it update in place.</p></div>
+      <div><h3>Data points</h3><ul><li>Allowance, used and Remaining for every day this week, with each Check-in.</li><li>Committed and free points for each planned day ahead.</li><li>Where the Plan asks for more than a day has, drawn above the rim with the number.</li><li>Ongoing Episodes, with the time they started.</li></ul></div>
+      <div><h3>Next-step guidance</h3><ul><li>One step at a time, built from Plan adjustments the app already has: move, swap or keep.</li><li>Options name the real numbers: "Friday has 6 points free", "Saves 3".</li><li>When nothing needs balancing, the card says what today has room for instead.</li></ul></div>
+      <div class="tradeoff"><div><h3>Strong at</h3><ul><li>Pacing across days, which is how boom-and-bust shows up.</li><li>Makes the Plan tab's work visible without opening it.</li></ul></div><div><h3>Weaker at</h3><ul><li>Longer-term patterns: only seven days are visible.</li><li>Needs some planning to be useful; with no Plan, the future columns are empty.</li></ul></div></div>
+    </div>
+  </section>
+
+  <!-- ================= B ================= -->
+  <section class="concept" id="patterns" role="tabpanel" aria-labelledby="tab-patterns" hidden>
+    <div class="phone" aria-label="Concept B mock dashboard">
+      <div class="app">
+        <div class="apphead"><span class="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fffefb" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="6" width="16" height="12" rx="3"/><path d="M21 10v4"/><path d="M7 10v4"/></svg></span><span class="word">jiggered.</span><span class="sync"><i></i>Saved</span><span class="avatar">S</span></div>
+        <div class="tabs"><span class="on">Today</span><span>Plan</span><span>Episode</span><span>History</span><span>Tools</span></div>
+        <span class="sample">Example data</span>
+
+        <div class="panel todaybar">
+          <div class="line"><span><span class="big num">5</span> <span class="meta">of 7 points Remaining</span></span><span class="status s-amber">Amber</span></div>
+          <div class="meter" aria-hidden="true"><i style="width:20%;background:var(--sage)"></i><i class="hatch" style="width:51.4%"></i></div>
+          <p class="meta">Today's plan needs 9, which is 4 more than you have. <button class="link" type="button">Open the plan</button></p>
+          <div class="checkrow"><button class="btn primary" type="button">Log an activity</button><button class="btn secondary" type="button">Something changed</button></div>
+        </div>
+
+        <div class="panel">
+          <div class="head"><h2>Your last 30 days</h2><select class="periodsel" id="b-period" aria-label="Period"><option>30 days</option><option>90 days</option><option>This year</option></select></div>
+          <div class="lenses" role="radiogroup" aria-label="Highlight days" id="b-lenses">
+            <button class="lens" role="radio" aria-checked="true" data-lens="all" type="button">All days</button>
+            <button class="lens" role="radio" aria-checked="false" data-lens="sleep" type="button" tabindex="-1">Slept badly</button>
+            <button class="lens" role="radio" aria-checked="false" data-lens="over" type="button" tabindex="-1">Over Allowance</button>
+            <button class="lens" role="radio" aria-checked="false" data-lens="episode" type="button" tabindex="-1">Episodes</button>
+            <button class="lens" role="radio" aria-checked="false" data-lens="tue" type="button" tabindex="-1">Tuesdays</button>
+          </div>
+          <div class="cal" id="b-cal"></div>
+          <div class="calkey"><span><i style="background:color-mix(in srgb,var(--sage) 78%,var(--surface))"></i>Green</span><span><i style="background:color-mix(in srgb,var(--amber) 80%,var(--surface))"></i>Amber</span><span><i style="background:color-mix(in srgb,var(--red) 85%,var(--surface))"></i>Red</span><span><i style="border:1.5px dashed var(--line)"></i>No check-in</span><span><i style="width:6px;height:6px;border-radius:50%;background:var(--muted)"></i>Slept badly</span><span><i style="width:14px;height:3px;border-radius:2px;background:var(--muted)"></i>Episode started</span></div>
+          <div class="dayinfo" id="b-day" hidden></div>
+          <div class="finding" id="b-finding" aria-live="polite"></div>
+        </div>
+
+        <div class="panel worth">
+          <h2>Worth a look</h2>
+          <ul>
+            <li><h3>Your planned costs run low</h3><p>Planned entries you marked Done cost 9 points more than you planned, across 23 of them. Food shop was planned at 3 and logged at 4 each time.</p><button class="btn secondary" type="button">Make Food shop cost 4</button></li>
+            <li><h3>Rest lying down gives back the most</h3><p>Logged 14 times for 14 points back. It is in tomorrow's plan once; Saturday has none.</p><button class="btn secondary" type="button">Add it to Saturday</button></li>
+            <li><h3>Fewer days over Allowance</h3><p>6 days this period, down from 9 in the 30 days before.</p><button class="btn ghost" type="button">See those days in History</button></li>
+          </ul>
+          <p class="meta">These come from what you logged. They describe your record, not causes, and are not medical advice.</p>
+        </div>
+
+        <div class="panel">
+          <div class="episode"><span class="pip"></span><div><b>Light sensitivity is Ongoing</b><p class="meta">Since yesterday at 17:30</p><div class="row"><button class="link" type="button">Add an end time</button></div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <h2>B. Patterns first</h2>
+      <p class="lede">Today shrinks to one compact bar with the two buttons people need most. The rest of the screen is the person's own record: a 30-day calendar of Check-ins and a short list of things the record suggests looking at.</p>
+      <div class="try"><p><b>Try it:</b> tap the lenses above the calendar (<b>Slept badly</b>, <b>Over Allowance</b>, <b>Episodes</b>, <b>Tuesdays</b>). Matching days lift and the rest recede in a wave across the month, while the figure below counts to its new value. Tap any day for its details.</p><p class="meta">Overdrive: one filter drives the calendar, the figure and the sentence together, with staggered, interruptible CSS transitions. No chart library.</p></div>
+      <div><h3>Data points</h3><ul><li>Green, Amber and Red days, gaps, poor sleep and Episodes over 30 or 90 days.</li><li>Poor sleep compared with other days, by how often each was Amber or Red.</li><li>Planned against actual cost, from Planned entries marked Done.</li><li>Recoveries that give back the most, and days over Allowance against the period before.</li></ul></div>
+      <div><h3>Next-step guidance</h3><ul><li>Each finding ends in one concrete action: update a cost, add a Recovery to a light day, open History filtered to those days.</li><li>Always worded as "your record shows", with the caveat that it is not a cause.</li></ul></div>
+      <div class="tradeoff"><div><h3>Strong at</h3><ul><li>Surfacing what months of logging have shown, which nothing does today.</li><li>Good preparation for an appointment.</li></ul></div><div><h3>Weaker at</h3><ul><li>Less room for today's logging; it moves behind one button.</li><li>New accounts need a few weeks of data before findings appear. Until then the panel explains what it will show.</li></ul></div></div>
+    </div>
+  </section>
+
+  <!-- ================= C ================= -->
+  <section class="concept" id="ledger" role="tabpanel" aria-labelledby="tab-ledger" hidden>
+    <div class="phone" aria-label="Concept C mock dashboard">
+      <div class="app">
+        <div class="apphead"><span class="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fffefb" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="6" width="16" height="12" rx="3"/><path d="M21 10v4"/><path d="M7 10v4"/></svg></span><span class="word">jiggered.</span><span class="sync"><i></i>Saved</span><span class="avatar">S</span></div>
+        <div class="tabs"><span class="on">Today</span><span>Plan</span><span>Episode</span><span>History</span><span>Tools</span></div>
+        <span class="sample">Example data</span>
+
+        <div class="panel ledger">
+          <div class="readout"><span class="big" id="c-left">5</span><span class="of">points Remaining<br>of your Allowance of 7</span></div>
+          <div class="ruler" id="c-ruler" aria-hidden="true"></div>
+          <div class="rulerscale" id="c-scale" aria-hidden="true"></div>
+          <div class="facts" id="c-facts"></div>
+          <div class="checkrow"><span class="chip"><span class="status s-amber">Amber</span><button class="link" type="button">Change</button></span><label class="toggle"><input type="checkbox" id="c-sleep">Slept badly</label></div>
+        </div>
+
+        <div class="panel">
+          <div class="head"><h2>Log an activity</h2><span class="meta">tap to log at 11:00</span></div>
+          <div class="acts" data-log="c">
+            <button class="act" type="button" data-c="-1">Make breakfast <span class="cost">−1</span></button>
+            <button class="act" type="button" data-c="-2">Shower <span class="cost">−2</span></button>
+            <button class="act" type="button" data-c="1">Rest lying down <span class="cost plus">+1</span></button>
+            <button class="act" type="button" data-c="2">Nap <span class="cost plus">+2</span></button>
+          </div>
+          <button class="btn secondary" type="button">Something changed<small>Records a symptom at the time now</small></button>
+        </div>
+
+        <div class="panel">
+          <div class="head"><h2>The rest of today</h2><button class="link" type="button">Edit plan</button></div>
+          <ol class="timeline" id="c-time"></ol>
+        </div>
+
+        <div class="panel">
+          <div class="episode"><span class="pip"></span><div><b>Light sensitivity is Ongoing</b><p class="meta">Since yesterday at 17:30</p><div class="row"><button class="link" type="button">Add an end time</button></div></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="head"><h2>This week</h2><button class="link" type="button">History</button></div>
+          <div class="weekdots"><span style="--dot:var(--sage)"><i></i>Mon</span><span style="--dot:var(--amber)"><i></i>Tue</span><span style="--dot:var(--red)"><i></i>Wed</span><span class="t" style="--dot:var(--amber)"><i></i><b>Thu</b></span><span class="f"><i></i>Fri</span><span class="f"><i></i>Sat</span><span class="f"><i></i>Sun</span></div>
+          <p class="meta">Green, Amber, Red, then today Amber. On 7 of your last 9 poor-sleep days you checked in Amber or Red.</p>
+        </div>
+        <div class="toast" data-off id="c-toast" role="status"><span></span><button type="button">Undo</button></div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <h2>C. Day ledger</h2>
+      <p class="lede">The day as a ledger you can read in one line: every point of the Allowance is a cell, and the rest of today's plan runs down a timeline from now. The next step appears exactly where the plan would pass what you have left.</p>
+      <div class="try"><p><b>Try it:</b> tap an activity. A point leaves the button and lands in the ledger, the Remaining number and the timeline recalculate, and Undo takes it back. Then try <b>Swap for Soup and toast</b> at the marked point in the timeline.</p><p class="meta">Overdrive: optimistic logging with a Web Animations flight from button to ledger, so each tap shows exactly what it cost. Reduced motion skips the flight.</p></div>
+      <div><h3>Data points</h3><ul><li>Budget, Check-in reduction, Allowance, used, Remaining and Planned, as cells.</li><li>Projected points after each remaining Planned entry, in time order.</li><li>The hour where the plan passes the Allowance.</li><li>This week's Check-ins and one pattern from History, kept short.</li></ul></div>
+      <div><h3>Next-step guidance</h3><ul><li>Placed at the moment it matters in the day, not in a separate card.</li><li>Swap, move or keep, each with the number you would end the day on.</li><li>Before a Check-in, the ledger is replaced by the three Check-in choices.</li></ul></div>
+      <div class="tradeoff"><div><h3>Strong at</h3><ul><li>Fast daily use: logging is near the top, one tap each.</li><li>Closest to today's page, so the least to relearn.</li></ul></div><div><h3>Weaker at</h3><ul><li>Little about the days ahead or longer patterns.</li><li>Most useful on days with a plan.</li></ul></div></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const minus = (n) => (n < 0 ? "−" + Math.abs(n) : n > 0 ? "+" + n : "0");
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const transition = (fn) => (!reduce && document.startViewTransition ? document.startViewTransition(fn) : fn());
+
+  /* ---------- concept switcher (hash-routed) ---------- */
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function show(id) {
+    if (!tabs.some((t) => t.getAttribute("aria-controls") === id)) id = "horizon";
+    for (const t of tabs) {
+      const on = t.getAttribute("aria-controls") === id;
+      t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    }
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => { location.hash = t.getAttribute("aria-controls"); show(t.getAttribute("aria-controls")); });
+    t.addEventListener("keydown", (e) => {
+      const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (!d) return; const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); n.click();
+    });
+  });
+  addEventListener("hashchange", () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+
+  function toast(el, text, undo) {
+    $("span", el).textContent = text; el.removeAttribute("data-off");
+    clearTimeout(el._t); el._t = setTimeout(() => el.setAttribute("data-off", ""), 5000);
+    $("button", el).onclick = () => { undo(); el.setAttribute("data-off", ""); };
+  }
+
+  /* ================= A: Week horizon ================= */
+  const U = 12; // px per point
+  const A0 = () => ({
+    sleep: false, applied: null,
+    days: [
+      { d: "Mon", n: 16, kind: "past", status: "green", allowance: 10, used: 8, plan: [] },
+      { d: "Tue", n: 17, kind: "past", status: "amber", allowance: 5, used: 7, plan: [] },
+      { d: "Wed", n: 18, kind: "past", status: "red", allowance: 4, used: 3, plan: [] },
+      { d: "Thu", n: 19, kind: "today", status: "amber", allowance: 7, used: 2, plan: [
+        { id: "call", a: "Work call", c: 2 }, { id: "shop", a: "Food shop", c: 3 }, { id: "dinner", a: "Cook dinner", c: 4 } ] },
+      { d: "Fri", n: 20, kind: "future", allowance: 10, plan: [{ id: "post", a: "Post office", c: 2 }, { id: "gp", a: "GP appointment", c: 2 }] },
+      { d: "Sat", n: 21, kind: "future", allowance: 10, plan: [{ id: "visit", a: "Family visit", c: 5 }] },
+      { d: "Sun", n: 22, kind: "future", allowance: 10, plan: [] },
+    ],
+  });
+  let A = A0();
+  const aToday = () => A.days[3];
+  const allowanceOf = (day) => (day.kind === "today" ? 7 - (A.sleep ? 3 : 0) : day.allowance);
+  function aRender() {
+    const box = $("#a-horizon"); box.innerHTML = "";
+    for (const day of A.days) {
+      const allow = allowanceOf(day), used = day.used || 0;
+      const committed = day.plan.reduce((s, p) => s + p.c, 0), total = used + committed;
+      const over = Math.max(0, total - allow), free = Math.max(0, allow - total);
+      let top;
+      if (day.kind === "past") top = `<span class="top num${used > allow ? " over" : ""}">${used}<br>of ${allow}</span>`;
+      else if (day.kind === "today") top = `<span class="top num${over ? " over" : ""}">${allow - used} left<br>${over ? over + " over" : "fits"}</span>`;
+      else top = `<span class="top num ${over ? "over" : "free"}">${over ? over + "<br>over" : free + "<br>free"}</span>`;
+      const segs = [];
+      if (used) segs.push(`<div class="seg ${day.kind === "past" ? "past" : "used"}" style="height:${used * U - 2}px"></div>`);
+      for (const p of day.plan) segs.push(`<div class="seg hatch" title="${esc(p.a)} ${p.c}" style="height:${p.c * U - 2}px;view-transition-name:seg-${p.id}"></div>`);
+      const status = day.status ? `<span class="sw status s-${day.status}">${day.status[0].toUpperCase() + day.status.slice(1)}</span>` : `<span class="sw">${day.kind === "future" ? "Plan" : ""}</span>`;
+      const col = document.createElement("div");
+      col.className = "hcol" + (day.kind === "today" ? " today" : "");
+      col.setAttribute("role", "group");
+      col.setAttribute("aria-label", `${day.d} ${day.n}: ${day.kind === "past" ? `used ${used} of ${allow}` : `allowance ${allow}, used ${used}, planned ${committed}${over ? `, ${over} more than it has` : ""}`}`);
+      col.innerHTML = `${top}<div class="vessel"><div class="rim" style="height:${allow * U + 6}px"></div><div class="stack">${segs.join("")}</div>${over ? `<div class="overband" style="bottom:${allow * U + 3}px;height:${over * U + 3}px"></div>` : ""}</div><span class="lbl"><b>${day.kind === "today" ? "Today" : day.d}</b>${day.n}</span>${status}`;
+      box.append(col);
+    }
+    const t = aToday(), allow = allowanceOf(t), left = allow - t.used;
+    const committed = t.plan.reduce((s, p) => s + p.c, 0), over = Math.max(0, committed - left), projected = left - committed + 2;
+    $("#a-sub").textContent = `${left} points Remaining. Your plan for today needs ${committed}.`;
+    const fri = A.days[4], friFree = fri.allowance - fri.plan.reduce((s, p) => s + p.c, 0);
+    const next = $("#a-next");
+    if (A.applied) {
+      next.innerHTML = `<h2>${over ? `Still ${over} over today` : "Today fits now"}</h2>
+        <p class="why">${A.applied}. Your plan needs ${committed} of your ${left} Remaining${over ? "" : `, and your planned Nap would add 2, leaving you on ${projected}`}.</p>
+        <div class="opts"><button class="btn secondary" type="button" data-a="undo">Undo</button></div>`;
+    } else if (!over) {
+      next.innerHTML = `<h2>Today fits</h2><p class="why">Your plan needs ${committed} of your ${left} Remaining. Your planned Nap would add 2.</p>`;
+    } else {
+      next.innerHTML = `<h2>Today's plan is ${over} over</h2>
+        <p class="why">Your Planned entries need ${committed} points and you have ${left} Remaining. Your planned Nap would give 2 back, which still leaves you on ${projected}.</p>
+        <div class="opts">
+          <button class="btn primary" type="button" data-a="move">Move Food shop to Friday<small>Friday has ${friFree} points free</small></button>
+          <button class="btn secondary" type="button" data-a="swap">Swap Cook dinner for Soup and toast<small>Saves 3 points</small></button>
+          <button class="btn ghost" type="button" data-a="keep">Keep today's plan as it is</button>
+        </div>
+        <p class="fine">Based on your own plan and costs. You decide.</p>`;
+    }
+  }
+  $("#a-next").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-a]"); if (!b) return;
+    const t = aToday(), act = b.dataset.a;
+    transition(() => {
+      if (act === "move") { const i = t.plan.findIndex((p) => p.id === "shop"); A.days[4].plan.push(...t.plan.splice(i, 1)); A.applied = "Food shop moved to Friday"; }
+      if (act === "swap") { const p = t.plan.find((p) => p.id === "dinner"); p.a = "Soup and toast"; p.c = 1; A.applied = "Cook dinner swapped for Soup and toast"; }
+      if (act === "keep") A.applied = "You kept today's plan";
+      if (act === "undo") { const sleep = A.sleep; A = A0(); A.sleep = sleep; }
+      aRender();
+    });
+  });
+  $("#a-sleep").addEventListener("change", (e) => transition(() => { A.sleep = e.target.checked; aRender(); }));
+  aRender();
+
+  /* ================= B: Patterns first ================= */
+  // 30 days, Wed 21 Oct to Thu 19 Nov 2026. g/a/r/- check-in, s = slept badly, o = over Allowance, e = episode.
+  const raw = ["g", "a s", "r se", "a o", "g", "g", "g s", "g", "a", "r so", "a e", "g", "-", "a", "g s", "a so", "g", "a o", "r se", "g", "a", "-", "a o", "g", "g", "g", "g", "a so", "r se", "a"];
+  // shortcut: hand-authored example month; the real build reads it from historyInsights().
+  const start = new Date(Date.UTC(2026, 9, 21));
+  const days = raw.map((s, i) => {
+    const dt = new Date(start); dt.setUTCDate(start.getUTCDate() + i);
+    const [st, fl = ""] = s.split(" ");
+    return { i, date: dt, wd: (dt.getUTCDay() + 6) % 7, n: dt.getUTCDate(), status: { g: "green", a: "amber", r: "red", "-": null }[st], sleep: fl.includes("s"), over: fl.includes("o"), episode: fl.includes("e") };
+  });
+  const bad = (d) => d.status === "amber" || d.status === "red";
+  const checked = days.filter((d) => d.status);
+  const lenses = {
+    all: { test: () => true, fig: () => [checked.filter(bad).length, `of ${checked.length} checked-in days were Amber or Red`], text: () => `You checked in on ${checked.length} of 30 days. ${checked.filter((d) => d.status === "green").length} were Green.` },
+    sleep: { test: (d) => d.sleep, fig: () => { const s = checked.filter((d) => d.sleep); return [s.filter(bad).length, `of ${s.length} days after poor sleep were Amber or Red`]; },
+      text: () => { const o = checked.filter((d) => !d.sleep); return `On other days it was ${o.filter(bad).length} of ${o.length}. A pattern in your record, not a cause.`; } },
+    over: { test: (d) => d.over, fig: () => [days.filter((d) => d.over).length, "days used more than their Allowance"], text: () => { const o = days.filter((d) => d.over); return `Down from 9 in the 30 days before. ${o.filter((d) => d.sleep).length} of them were also poor-sleep days.`; } },
+    episode: { test: (d) => d.episode, fig: () => [days.filter((d) => d.episode).length, "Episodes started this period"], text: () => { const e = days.filter((d) => d.episode); return `${e.filter((d) => d.status === "red").length} of them started on a Red day. Tap a day to see what you recorded.`; } },
+    tue: { test: (d) => d.wd === 1, fig: () => { const t = checked.filter((d) => d.wd === 1); return [t.filter(bad).length, `of ${t.length} Tuesdays were Amber or Red`]; }, text: () => { const o = checked.filter((d) => d.wd !== 1); return `On other days of the week it was ${o.filter(bad).length} of ${o.length}.`; } },
+  };
+  const cal = $("#b-cal");
+  cal.innerHTML = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => `<span class="wd" aria-hidden="true">${w[0]}</span>`).join("") + '<span class="cell blank"></span>'.repeat(days[0].wd);
+  for (const d of days) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `cell c-${d.status || "none"}${d.i === 29 ? " today" : ""}`;
+    b.setAttribute("aria-pressed", "false");
+    const label = d.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+    b.setAttribute("aria-label", `${label}: ${d.status || "no check-in"}${d.sleep ? ", slept badly" : ""}${d.episode ? ", episode" : ""}${d.over ? ", over Allowance" : ""}`);
+    b.innerHTML = `${d.n}${d.sleep ? '<i class="zz"></i>' : ""}${d.episode ? '<i class="ep"></i>' : ""}`;
+    b.style.setProperty("--d", `${(d.i % 7) * 18 + Math.floor(d.i / 7) * 30}ms`);
+    b._d = d; cal.append(b);
+  }
+  let figNow = 0;
+  function countTo(el, to) {
+    const from = figNow; figNow = to;
+    if (reduce) { el.textContent = to; return; }
+    const t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 500), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  function lens(name) {
+    const L = lenses[name];
+    for (const b of document.querySelectorAll("#b-lenses .lens")) { const on = b.dataset.lens === name; b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; }
+    cal.classList.toggle("lensed", name !== "all");
+    for (const c of cal.querySelectorAll(".cell")) if (c._d) c.classList.toggle("hit", L.test(c._d));
+    const [n, what] = L.fig();
+    $("#b-finding").innerHTML = `<p class="figure"><span id="b-fig">${figNow}</span><small>${esc(what)}</small></p><p class="meta">${esc(L.text())}</p>`;
+    countTo($("#b-fig"), n);
+  }
+  $("#b-lenses").addEventListener("click", (e) => { const b = e.target.closest(".lens"); if (b) lens(b.dataset.lens); });
+  $("#b-lenses").addEventListener("keydown", (e) => {
+    const all = [...document.querySelectorAll("#b-lenses .lens")], i = all.indexOf(document.activeElement);
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d || i < 0) return;
+    const n = all[(i + d + all.length) % all.length]; n.focus(); lens(n.dataset.lens); e.preventDefault();
+  });
+  cal.addEventListener("click", (e) => {
+    const c = e.target.closest(".cell"); if (!c || !c._d) return;
+    const d = c._d, open = c.getAttribute("aria-pressed") !== "true";
+    cal.querySelectorAll('[aria-pressed="true"]').forEach((x) => x.setAttribute("aria-pressed", "false"));
+    const info = $("#b-day"); info.hidden = !open; if (!open) return;
+    c.setAttribute("aria-pressed", "true");
+    const label = d.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+    const st = d.status ? d.status[0].toUpperCase() + d.status.slice(1) : "No check-in";
+    info.innerHTML = `<b>${label}</b> · ${st}${d.sleep ? " · Slept badly" : ""}${d.over ? " · Over Allowance" : ""}${d.episode ? " · Episode started" : ""} <button class="link" type="button">Open this day</button>`;
+  });
+  lens("all");
+
+  /* ================= C: Day ledger ================= */
+  const C0 = () => ({ sleep: false, logged: [], plan: [
+    { t: "12:00", a: "Work call", c: -2 }, { t: "14:00", a: "Nap", c: 2 }, { t: "16:00", a: "Food shop", c: -3 }, { t: "18:00", a: "Cook dinner", c: -4 } ], swapped: false });
+  let C = C0();
+  const budget = 10;
+  function cState() {
+    const reduced = 3 + (C.sleep ? 3 : 0), allowance = budget - reduced;
+    const usedNet = 2 - C.logged.reduce((s, x) => s + x, 0); // −1, −2, +1 already logged this morning
+    const left = allowance - usedNet;
+    const committed = C.plan.filter((p) => p.c < 0).reduce((s, p) => s - p.c, 0);
+    return { reduced, allowance, usedNet, left, committed };
+  }
+  function cRender(popAt) {
+    const s = cState();
+    $("#c-left").textContent = s.left;
+    $(".readout .of").innerHTML = `points Remaining<br>of your Allowance of ${s.allowance}`;
+    const usedCells = Math.max(0, Math.min(s.allowance, s.usedNet));
+    const avail = Math.max(0, s.left);
+    const planIn = Math.min(avail, s.committed), over = Math.max(0, s.committed - avail);
+    const cells = [];
+    for (let i = 0; i < s.reduced; i++) cells.push("lost");
+    for (let i = 0; i < usedCells; i++) cells.push("used");
+    for (let i = 0; i < planIn; i++) cells.push("plan hatch");
+    for (let i = 0; i < Math.min(avail, s.allowance - usedCells) - planIn; i++) cells.push("avail");
+    while (cells.length < budget) cells.push("used");
+    for (let i = 0; i < over; i++) cells.push("over");
+    while (cells.length < 14) cells.push("ghost");
+    for (const el of [$("#c-ruler"), $("#c-scale")]) el.style.gridTemplateColumns = `repeat(${cells.length}, minmax(0, 1fr))`;
+    $("#c-ruler").innerHTML = cells.map((c, i) => `<i class="pc ${c}${i === popAt ? " pop" : ""}"></i>`).join("");
+    const parts = [[s.reduced, `${C.sleep ? "Amber and poor sleep" : "Amber"} −${s.reduced}`, ""], [budget - s.reduced, `Allowance ${s.allowance}`, ""]];
+    if (over) parts.push([over, `${over} over`, "o"]);
+    $("#c-scale").innerHTML = parts.map(([n, t, k]) => `<span class="${k}" style="--n:${n}">${t}</span>`).join("");
+    const projected = s.left - s.committed + C.plan.filter((p) => p.c > 0).reduce((a, p) => a + p.c, 0);
+    $("#c-facts").innerHTML = `<span>Used <b>${s.usedNet}</b></span><span>Planned <b>${s.committed}</b></span><span>Projected <b>${minus(projected)}</b> with your Nap</span>`;
+    // timeline with running projected balance
+    let run = s.left, crossed = false, html = `<li class="now"><span class="t">11:00</span><span class="dot"></span><span class="nm">Now</span><span></span></li>`;
+    for (const p of C.plan) {
+      run += p.c;
+      const cross = !crossed && run < 0; if (cross) crossed = true;
+      html += `<li class="${p.c > 0 ? "rec" : ""}${cross ? " cross" : ""}"><span class="t">${p.t}</span><span class="dot"></span><span class="nm">${esc(p.a)}<small>${cross ? `You would be on ${minus(run)} here` : `${minus(run)} after this`}</small></span><span class="cost${p.c > 0 ? " plus" : ""}">${minus(p.c)}</span></li>`;
+      if (cross) html += `<li class="note" style="display:block;min-height:0"><div class="crossnote"><p>Your plan passes your Allowance at ${p.t}. ${p.a === "Cook dinner" ? "Soup and toast costs 1 instead of 4." : ""}</p><div class="opts">${p.a === "Cook dinner" ? '<button class="btn primary" type="button" data-c="swap">Swap for Soup and toast</button>' : ""}<button class="btn secondary" type="button" data-c="move">Move to Friday</button><button class="btn ghost" type="button" data-c="keep">Keep it</button></div></div></li>`;
+    }
+    if (!crossed) html += `<li class="note" style="display:block;min-height:0"><p class="meta" style="padding:6px 0 0 74px">The rest of today fits in what you have, ending on ${minus(run)}.</p></li>`;
+    $("#c-time").innerHTML = html;
+  }
+  function fly(from, plus, then) {
+    const target = $("#c-ruler .pc.plan, #c-ruler .pc.avail") || $("#c-ruler");
+    if (reduce || !from.animate) return then();
+    const a = from.getBoundingClientRect(), b = target.getBoundingClientRect();
+    const f = document.createElement("i"); f.className = "flyer" + (plus ? " plus" : "");
+    f.style.left = a.right - 34 + "px"; f.style.top = a.top + a.height / 2 - 15 + "px"; document.body.append(f);
+    const dx = b.left - (a.right - 34), dy = b.top - (a.top + a.height / 2 - 15);
+    f.animate([{ transform: "translate(0,0) scale(.6)", opacity: 0 }, { transform: `translate(${dx * 0.5}px, ${dy - 60}px) scale(1.1)`, opacity: 1, offset: 0.45 }, { transform: `translate(${dx}px, ${dy}px) scale(1)`, opacity: 1 }],
+      { duration: 620, easing: "cubic-bezier(0.2, 0.6, 0.2, 1)" }).onfinish = () => { f.remove(); then(); };
+  }
+  document.querySelector('[data-log="c"]').addEventListener("click", (e) => {
+    const b = e.target.closest(".act"); if (!b) return;
+    const c = Number(b.dataset.c), name = b.firstChild.textContent.trim();
+    fly(b, c > 0, () => {
+      C.logged.push(c); const s = cState();
+      cRender(s.reduced + Math.max(0, Math.min(s.allowance, s.usedNet)) - (c < 0 ? 1 : 0));
+      toast($("#c-toast"), `Logged ${name} · ${minus(c)}`, () => { C.logged.pop(); cRender(); });
+    });
+  });
+  $("#c-time").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-c]"); if (!b) return;
+    if (b.dataset.c === "keep") { b.closest("li").remove(); return; }
+    if (b.dataset.c === "move") {
+      const i = C.plan.findIndex((p) => p.c < 0 && p.a !== "Work call" && p.t === "18:00"), [moved] = C.plan.splice(i, 1);
+      transition(() => cRender());
+      return toast($("#c-toast"), `Moved ${moved.a} to Friday`, () => { C.plan.splice(i, 0, moved); cRender(); });
+    }
+    const p = C.plan.find((p) => p.a === "Cook dinner"); p.a = "Soup and toast"; p.c = -1;
+    transition(() => cRender());
+    toast($("#c-toast"), "Swapped Cook dinner for Soup and toast", () => { const q = C.plan.find((p) => p.a === "Soup and toast"); q.a = "Cook dinner"; q.c = -4; cRender(); });
+  });
+  $("#c-sleep").addEventListener("change", (e) => { C.sleep = e.target.checked; cRender(); });
+  cRender();
+
+  /* ---------- A logging (simple confirmation) ---------- */
+  document.querySelector('[data-log="a"]').addEventListener("click", (e) => {
+    const b = e.target.closest(".act"); if (!b) return;
+    const c = Number(b.dataset.c), name = b.firstChild.textContent.trim();
+    transition(() => { aToday().used -= c; aRender(); });
+    toast($("#a-toast"), `Logged ${name} · ${minus(c)}`, () => transition(() => { aToday().used += c; aRender(); }));
+  });
+})();
+</script>
