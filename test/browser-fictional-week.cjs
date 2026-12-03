@@ -579,9 +579,7 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
     .getByText("Soup and toast")
     .boundingBox();
   const tabs = await phone.locator("#tabs").boundingBox();
-  // At 200% text the name wraps to two lines; its first line must show above the tab bar without scrolling.
-  // (This once passed whole only because the page overflowed to 407px and the phone zoomed out.)
-  assert.ok(nextCommitment && tabs && nextCommitment.y + nextCommitment.height / 2 < tabs.y);
+  assert.ok(nextCommitment && tabs && nextCommitment.y + nextCommitment.height < tabs.y);
   await harness.screenshot(phone, "stage4-both-enlarged-phone.png");
   // Reflow: nothing on the page, the header included, may be wider than the phone at 200% text.
   const pageWidth = () => phone.evaluate(() => document.documentElement.scrollWidth);
