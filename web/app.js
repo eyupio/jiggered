@@ -391,6 +391,10 @@ function fatal(text, { retry = false } = {}) {
       go("account");
       views.account.focus(section);
     },
+    openLens(lens) {
+      go("dashboard");
+      views.dashboard.showLens(lens);
+    },
     openTool(id) {
       go("tools");
       views.tools.open(id);

@@ -37,6 +37,7 @@ import { chartMarkup, connectCharts } from "./history-charts.js";
 import { normaliseProfile } from "./profile.js";
 import { setStable } from "./planner.js";
 import { initMatrix } from "./history-matrix.js";
+import { findings, followStep } from "./findings.js";
 import { savedCount, savedText } from "./view-state.js";
 
 const PAGE = 30;
@@ -162,6 +163,8 @@ export function init(ctx) {
     render();
   });
   $("history-insights").addEventListener("click", (e) => {
+    const step = e.target.closest("[data-finding-go]");
+    if (step) return followStep(ctx, step.dataset.findingGo);
     const b = e.target.closest("[data-symptom],[data-query]");
     if (!b) return;
     if (b.dataset.symptom) $("hist-symptom").value = b.dataset.symptom;
@@ -707,7 +710,7 @@ export function init(ctx) {
   }
 
   function renderPatterns(data, locale) {
-    const { metrics: m, sleep, weekdays, activities } = data;
+    const { metrics: m, weekdays, activities } = data;
     // With almost nothing to go on, a short note replaces the cards that would otherwise push the records far down.
     if (m.checked < 3 && m.logged < 3 && m.episodes < 3) {
       setHTML(
@@ -717,7 +720,6 @@ export function init(ctx) {
       return;
     }
     // Small groups make big-looking percentages out of chance, so the cards wait for more days and lead with the counts.
-    const enoughSleep = sleep.poor.n >= 5 && sleep.other.n >= 5;
     const allWeekdays = weekdays.length === 7 && weekdays.every((w) => w.checked >= 4);
     const enoughWeekdays = weekdays.filter((w) => w.checked >= 4).length;
     const dayName = (w) =>
@@ -731,10 +733,16 @@ export function init(ctx) {
       pairs.length
         ? html`<ul class="pattern-ranking">${pairs.map(([name, count]) => html`<li><button class="pattern-link" ${type === "symptom" ? html`data-symptom="${name}"` : html`data-query="${name}"`} data-tooltip="Filter history by ${name}"><span>${name}</span><b>${count}</b></button><meter min="0" max="${Math.max(1, m.episodes)}" value="${count}" aria-label="${name}: recorded in ${count} of ${m.episodes} episodes"></meter></li>`)}</ul>`
         : html`<p class="empty">No matching episode details recorded in this period.</p>`;
+    // Comparisons over a status or search filter would compare a hand-picked set of days with itself.
+    const narrowed = !!(filters().status || filters().query.trim()),
+      found = narrowed
+        ? []
+        : findings(data.days, ctx.store.all(), ctx.settings(), ctx.today(), themeOf(ctx));
     setHTML(
       $("history-insights"),
-      html`<p class="hint insights-note">Descriptions of your log, rather than explanations of why symptoms happen. Missing days and changes in logging affect the picture.</p><div class="patterns-grid">
-      <article class="insight-card"><span class="label">Sleep &amp; check-ins</span><h3>${enoughSleep ? `${sleep.poor.bad} of ${sleep.poor.n} poor-sleep days were amber or red` : "Build a clearer sleep picture"}</h3><p class="meta">${enoughSleep ? `Compared with ${sleep.other.bad} of ${sleep.other.n} checked-in days when sleep wasn't marked poor (${sleep.poor.percent}% against ${sleep.other.percent}%).` : `This comparison needs at least 5 checked-in days in each group. You have ${sleep.poor.n} marked poor sleep and ${sleep.other.n} not marked poor sleep.`}</p><p class="hint">A missing poor-sleep flag doesn't necessarily mean good sleep.</p></article>
+      html`<p class="hint insights-note">Descriptions of your log, rather than explanations of why symptoms happen. Missing days and changes in logging affect the picture.</p>
+      <section class="findings" aria-labelledby="findings-title"><h3 id="findings-title">What your record shows</h3>${found.length ? html`<ul class="finding-list">${found.map((f) => html`<li class="insight-card finding"><h4>${f.title}</h4><p class="meta">${f.say}</p><button type="button" class="secondary small" data-finding-go="${f.step[1]}">${f.step[0]}</button></li>`)}</ul>` : html`<p class="meta">${narrowed ? "Findings compare every day in the period. Clear the check-in and search filters to see them." : "Findings appear once a comparison has at least 5 days on each side. A missing Poor-sleep flag doesn't necessarily mean good sleep."}</p>`}</section>
+      <div class="patterns-grid">
       <article class="insight-card"><span class="label">Day of the week</span><h3>${allWeekdays ? "Amber or red days, by weekday" : "A little more history helps"}</h3>${allWeekdays ? html`<ul class="pattern-ranking">${weekdays.map((w) => html`<li><span class="pattern-row"><span>${dayName(w)}</span><b>${w.bad} of ${w.checked}</b></span><meter min="0" max="${w.checked}" value="${w.bad}" aria-label="${dayName(w)}: amber or red on ${w.bad} of ${w.checked} checked-in days"></meter></li>`)}</ul><p class="hint">With this few days each, a higher weekday is often chance.</p>` : html`<p class="meta">Weekdays are compared once each has at least 4 check-ins (${enoughWeekdays} of 7 so far).</p>`}</article>
       <article class="insight-card"><span class="label">Most noticed</span><h3>${noticed.length || !data.topSymptoms.length ? "Symptoms in your episodes" : "Recorded once"}</h3>${ranking(noticed.length ? noticed : data.topSymptoms, "symptom")}<p class="hint">Each symptom counts once per episode. Tap to filter.</p></article>
       <article class="insight-card"><span class="label">Recorded beforehand</span><h3>${beforehand.length || !data.topTriggers.length ? "In the day or two before" : "Recorded once, in the day or two before"}</h3>${ranking(beforehand.length ? beforehand : data.topTriggers, "query")}<p class="hint">What you recorded before episodes; this doesn't establish a cause.</p></article>

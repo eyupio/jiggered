@@ -18,6 +18,7 @@ const SHELL = [
   "/util.js",
   "/dashboard.js",
   "/dashboard-model.js",
+  "/findings.js",
   "/today.js",
   "/planner.js",
   "/planner-model.js",

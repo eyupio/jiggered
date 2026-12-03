@@ -4,6 +4,7 @@ import { $, html, setHTML, fmtDay } from "./util.js";
 import { energyWords, energyAmount, themeOf } from "./energy-theme.js";
 import { describeCalendarDay, summariseCalendarDay } from "./history-matrix.js";
 import { renderOngoing } from "./episodes.js";
+import { findings, followStep } from "./findings.js";
 import {
   todayAnswer,
   aheadAnswer,
@@ -29,6 +30,7 @@ export function init(ctx) {
   const saved = ctx.ui?.get("dashboard") || {};
   let detail = null, // "today" or "ahead" while a card is open
     lens = typeof saved.lens === "string" ? saved.lens : null,
+    chosen = !!lens, // only a filter the person picked is remembered; the automatic one is worked out afresh
     picked = null, // the date of the day open under the grid
     shownFigure = 0;
 
@@ -259,8 +261,16 @@ export function init(ctx) {
       select,
       html`<option value="">An activity…</option>${grid.activities.map((a) => html`<option>${a}</option>`)}`,
     );
-    if (!lens || (!LENSES.includes(lens) && !grid.activities.includes(lens)))
-      lens = firstLens(grid);
+    // Open on the strongest finding the grid can show, or the first filter with enough days.
+    if (!chosen || (!LENSES.includes(lens) && !grid.activities.includes(lens)))
+      lens =
+        findings(
+          grid.cells.filter((c) => c.day).map((c) => c.day),
+          ctx.store.all(),
+          S(),
+          ctx.today(),
+        ).find((f) => f.lens === "sleep" || grid.activities.includes(f.lens))?.lens ||
+        firstLens(grid);
     applyLens(false);
     renderDay();
   }
@@ -332,16 +342,13 @@ export function init(ctx) {
       open = e.target.closest("[data-dash-open]"),
       day = e.target.closest(".dash-day"),
       lensButton = e.target.closest("[data-lens]");
-    if (go) {
-      const [tab, date] = go.dataset.dashGo.split(":");
-      if (tab === "plan") ctx.openPlan(date);
-      else ctx.go(tab);
-    }
+    if (go) followStep(ctx, go.dataset.dashGo);
     if (open) openCard(open.dataset.dashOpen);
     if (e.target.closest("[data-dash-back]")) closeCard();
     if (day) pick(day.dataset.date);
     if (lensButton) {
       lens = lensButton.dataset.lens;
+      chosen = true;
       applyLens();
     }
     const dayLink = e.target.closest("[data-dash-day]");
@@ -350,6 +357,7 @@ export function init(ctx) {
   });
   $("dash-activity").addEventListener("change", (e) => {
     lens = e.target.value || "all";
+    chosen = true;
     applyLens();
   });
   panel.querySelector(".dash-lenses").addEventListener("keydown", (e) => {
@@ -360,6 +368,7 @@ export function init(ctx) {
     e.preventDefault();
     const next = all[(i + step + all.length) % all.length];
     lens = next.dataset.lens;
+    chosen = true;
     applyLens();
     next.focus();
   });
@@ -391,6 +400,13 @@ export function init(ctx) {
     hide() {
       detail = null;
     },
-    snapshot: () => ({ lens }),
+    // From a finding elsewhere: show its days on the grid.
+    showLens(name) {
+      lens = name;
+      chosen = true;
+      applyLens();
+      panel.querySelector(".dash-record").scrollIntoView({ block: "start" });
+    },
+    snapshot: () => ({ lens: chosen ? lens : null }),
   };
 }
