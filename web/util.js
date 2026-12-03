@@ -321,7 +321,12 @@ export function confirmDialog({ title, body, confirmLabel = "Remove", cancelLabe
     });
     dialog.addEventListener("close", () => {
       dialog.remove();
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      // A re-render while the dialog was open may have replaced the opener; its successor has the same data-key.
+      const key = opener?.dataset?.key,
+        back = opener?.isConnected
+          ? opener
+          : key && document.querySelector(`[data-key="${CSS.escape(key)}"]`);
+      back?.focus({ preventScroll: true });
       resolve(answer);
     });
     document.body.append(dialog);
