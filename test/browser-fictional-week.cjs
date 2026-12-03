@@ -579,10 +579,14 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
     .getByText("Soup and toast")
     .boundingBox();
   const tabs = await phone.locator("#tabs").boundingBox();
-  assert.ok(nextCommitment && tabs && nextCommitment.y + nextCommitment.height < tabs.y);
+  // At 200% text the name wraps to two lines; its first line must show above the tab bar without scrolling.
+  // (This once passed whole only because the page overflowed to 407px and the phone zoomed out.)
+  assert.ok(nextCommitment && tabs && nextCommitment.y + nextCommitment.height / 2 < tabs.y);
   await harness.screenshot(phone, "stage4-both-enlarged-phone.png");
-  // Scroll the tab bar itself first: with the Dashboard tab added, History starts past its edge, and Playwright would
-  // otherwise pan the whole phone screen sideways to reach it (the header is wider than 320px at 200% text).
+  // Reflow: nothing on the page, the header included, may be wider than the phone at 200% text.
+  const pageWidth = () => phone.evaluate(() => document.documentElement.scrollWidth);
+  assert.equal(await pageWidth(), 320, "Today reflows at 320px with 200% text");
+  // Scroll the tab bar itself first: with the Dashboard tab added, History starts past the tab bar's own edge.
   await phone.locator("#tabs").evaluate((bar) => (bar.scrollLeft = bar.scrollWidth));
   await phone.locator("#t-history").press("Enter");
   if ((await section.getAttribute("open")) == null) await section.locator("summary").press("Enter");
@@ -591,6 +595,7 @@ runBrowser({ name: "fictional-week" }, async (harness) => {
     const box = await phone.locator(`#${id}`).boundingBox();
     assert.ok(box && box.x >= 0 && box.x + box.width <= 320, `${id} fits with enlarged text`);
   }
+  assert.equal(await pageWidth(), 320, "History reflows at 320px with 200% text");
   const shortcuts = phone.locator("#ep-sym-shortcuts");
   if ((await shortcuts.getAttribute("open")) == null)
     await shortcuts.locator("summary").press("Enter");

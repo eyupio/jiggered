@@ -92,6 +92,8 @@
   background: var(--surface);
   color: var(--fg);
   transform: translateY(-150%);
+  /* Hidden above the page but still laid out: with large text it would otherwise widen the page sideways. */
+  max-width: calc(100vw - 16px);
 }
 .app-skip:focus {
   transform: none;
@@ -810,8 +812,9 @@
     grid-column: 1 / -1;
     grid-row: 1 / -1;
   }
-  .dash-grid {
-    max-width: 560px;
+  /* The record card has the room here: let the twelve weeks fill it (scoped so it beats the base rule further down). */
+  .dash-record .dash-grid {
+    max-width: none;
   }
 }
 .dash-answers {

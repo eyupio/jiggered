@@ -410,6 +410,36 @@ runBrowser({ name: "today", portEnv: "JIGGERED_TODAY_PORT" }, async (harness) =>
     "History",
     "view heading survives a direct reload",
   );
+  // Fourteen recent past days, half with Poor sleep, so the Dashboard's sleep finding has enough days to show.
+  await page.goto(base + "/api/me");
+  const sleepSeed = await page.evaluate(async () => {
+    const statuses = [];
+    for (let i = 0; i < 14; i++) {
+      const when = new Date();
+      when.setDate(when.getDate() - 20 - i); // clear of the days the steps above touched
+      const date = `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, "0")}-${String(when.getDate()).padStart(2, "0")}`;
+      const poor = i % 2 === 0;
+      const r = await fetch("/api/docs/d-" + date, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "jiggered",
+          "If-None-Match": "*",
+        },
+        body: JSON.stringify({
+          date,
+          poorSleep: poor,
+          status: poor ? (i % 4 === 0 ? "red" : "amber") : "green",
+          entries: [],
+        }),
+      });
+      statuses.push(r.status);
+    }
+    return statuses;
+  });
+  assert.deepEqual(sleepSeed, Array(14).fill(200), "recent sleep days seeded");
+  await page.goto(base + "/");
+  await saved(page);
   // The Dashboard: three answers, the 12-week grid with its filters, and steps into the tabs that do the work.
   await page.locator("#t-dashboard").click();
   assert.equal(await page.locator("#view-heading").textContent(), "Where things stand.");
@@ -425,6 +455,33 @@ runBrowser({ name: "today", portEnv: "JIGGERED_TODAY_PORT" }, async (harness) =>
   assert.match(
     await page.locator("#dash-finding").textContent(),
     /Not enough days yet|checked-in days/,
+  );
+  // Useful / Not for me on a finding: the redraw keeps the keyboard where the person was.
+  await page.locator('[data-lens="sleep"]').click();
+  assert.match(
+    await page.locator("#dash-finding").textContent(),
+    /days with Poor sleep were Amber or Red/,
+  );
+  const useful = page.locator('#dash-finding [data-feedback="useful"]');
+  await useful.click();
+  assert.equal(await useful.getAttribute("aria-pressed"), "true");
+  assert.ok(
+    await useful.evaluate((b) => b === document.activeElement),
+    "focus stays on Useful after the redraw",
+  );
+  await page.locator('#dash-finding [data-feedback="hidden"]').click();
+  await page.locator("#toastbar").filter({ hasText: "Hidden from your Dashboard" }).waitFor();
+  assert.ok(
+    await page.evaluate(() => {
+      const a = document.activeElement;
+      return !!a && (a.matches("[data-lens]") || a.id === "dash-activity");
+    }),
+    "focus moves to the filter now showing",
+  );
+  assert.equal(
+    await page.locator('[data-lens="sleep"]').getAttribute("aria-checked"),
+    "false",
+    "a hidden finding is not the one shown",
   );
   await page.locator("#dash-weeks .dash-day.is-today").click();
   assert.match(await page.locator("#dash-daynote").textContent(), /Open this day/);
