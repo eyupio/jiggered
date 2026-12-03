@@ -356,7 +356,7 @@ func (s *server) routes() http.Handler {
 	s.adminRoutes(mux, admin)
 	mux.HandleFunc("GET /", s.homeHandler(static, files, public))
 
-	return securityHeaders(rejectCrossSite(mux))
+	return s.securityHeaders(rejectCrossSite(mux))
 }
 
 // sitePages registers everything served before anyone is signed in: the sign-in and registration pages, the public
@@ -644,7 +644,7 @@ func (st *static) serve(w http.ResponseWriter, r *http.Request, cacheControl str
 	st.files.ServeHTTP(w, r)
 }
 
-func securityHeaders(next http.Handler) http.Handler {
+func (s *server) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
@@ -652,6 +652,12 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("X-Robots-Tag", "noindex, nofollow") // public landing handlers opt in; personal logs stay private
 		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
+		// HSTS pins the browser to HTTPS, so a man-in-the-middle cannot strip the next visit back to http and steal
+		// the session cookie or a password. Only sent when the admin's Secure Cookie setting says HTTPS is in use:
+		// serving the header over plain http on a dev box would make that box unreachable from any browser that saw it.
+		if s.settings().SecureCookie {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		// A cross-origin page that opened a Jiggered tab (for instance an email client's `window.open`) keeps no
 		// `window.opener` reference into this process, and the browsing-context group is isolated from any side
 		// channel its code might otherwise reach. The app never opens windows that need cross-origin messaging, so
