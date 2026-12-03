@@ -340,6 +340,11 @@ runBrowser(
     // The link names its account and hides the code field until two-step is on.
     await join.locator("#reset-account").filter({ hasText: "m•••@example.com" }).waitFor();
     await join.locator("#reset-code-label").waitFor({ state: "hidden" });
+    // The length rule is read with the field, as it is when registering.
+    assert.equal(
+      await join.locator("#reset-password").getAttribute("aria-describedby"),
+      "reset-password-hint",
+    );
     await join.locator("#reset-password").fill("replacement-password1");
     await join.locator("#reset-confirm").fill("replacement-password1");
     await join.locator("#reset-form [type=submit]").click();
