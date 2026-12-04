@@ -65,10 +65,12 @@ const userCols = "id, username, role, disabled, must_change_password, created_at
 
 type rowScanner interface{ Scan(dest ...any) error }
 
-func scanUser(row rowScanner) (*user, error) {
+// scanUser reads the userCols columns of a row into a user, and any columns the query selects after them into extra.
+func scanUser(row rowScanner, extra ...any) (*user, error) {
 	var u user
 	var disabled, must int
-	err := row.Scan(&u.ID, &u.Username, &u.Role, &disabled, &must, &u.CreatedAt, &u.LastLogin)
+	dest := append([]any{&u.ID, &u.Username, &u.Role, &disabled, &must, &u.CreatedAt, &u.LastLogin}, extra...)
+	err := row.Scan(dest...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errNoUser
 	}
@@ -94,17 +96,14 @@ func (s *server) loginUser(ctx context.Context, name string) (*user, []byte, err
 	}
 	var hash string
 	row := s.db.QueryRowContext(ctx, "SELECT "+userCols+", password_hash FROM users WHERE username = ?", name)
-	var u user
-	var disabled, must int
-	err := row.Scan(&u.ID, &u.Username, &u.Role, &disabled, &must, &u.CreatedAt, &u.LastLogin, &hash)
-	if errors.Is(err, sql.ErrNoRows) {
+	u, err := scanUser(row, &hash)
+	if errors.Is(err, errNoUser) {
 		return nil, nil, nil
 	}
 	if err != nil {
 		return nil, nil, err
 	}
-	u.Disabled, u.MustChange = disabled != 0, must != 0
-	return &u, []byte(hash), nil
+	return u, []byte(hash), nil
 }
 
 func (s *server) userByID(ctx context.Context, id int64) (*user, error) {
