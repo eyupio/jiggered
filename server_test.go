@@ -81,6 +81,26 @@ func TestSecurityHeaders(t *testing.T) {
 	}
 }
 
+// HSTS pins the browser to HTTPS, but sending it on a plain-http dev box would lock that box out of every browser
+// that saw it. So it is only set when the admin has turned Secure Cookie on, which is the deployment stating that
+// the site is HTTPS-only.
+func TestStrictTransportSecurityFollowsSecureCookie(t *testing.T) {
+	e := newTestServer(t)
+	resp, _ := e.newClient().req("GET", "/login", nil)
+	if got := resp.Header.Get("Strict-Transport-Security"); got != "" {
+		t.Errorf("Strict-Transport-Security with secure_cookie off = %q, want empty", got)
+	}
+	e.set("secure_cookie", "true")
+	resp, _ = e.newClient().req("GET", "/login", nil)
+	got := resp.Header.Get("Strict-Transport-Security")
+	if got == "" || !strings.Contains(got, "max-age=") {
+		t.Errorf("Strict-Transport-Security with secure_cookie on = %q, want a max-age directive", got)
+	}
+	if strings.Contains(got, "max-age=0") {
+		t.Errorf("Strict-Transport-Security has max-age=0 (clears pinning): %q", got)
+	}
+}
+
 func TestStaticFilesAreRevalidated(t *testing.T) {
 	e := newTestServer(t)
 	c := e.newClient()
