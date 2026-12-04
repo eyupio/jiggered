@@ -493,20 +493,21 @@ export function init(ctx) {
     const nowAt = new Date();
     if (key() === ctx.today() && start > nowAt.getHours() * 60 + nowAt.getMinutes()) {
       // A time that has not happened yet is a plan, not a record: it spends nothing until it is finished.
+      const plan = planId(key()); // Undo may run after Today has moved to another day
       ctx.store.dispatch({
-        id: planId(key()),
+        id: plan,
         type: "addEntry",
         arg: entry,
-        original: ctx.store.view(planId(key())),
+        original: ctx.store.view(plan),
       });
       ctx.toast(`Planned ${entry.a} for ${entry.t}. Tap it when it's done.`, {
         label: "Undo",
         fn: () =>
           ctx.store.dispatch({
-            id: planId(key()),
+            id: plan,
             type: "removeEntry",
             arg: entry,
-            original: ctx.store.view(planId(key())),
+            original: ctx.store.view(plan),
           }),
       });
       return;

@@ -574,8 +574,12 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
       await page.locator("#toastbar").textContent(),
       /Planned Deep focus \(2 hours\) for 10:45/,
     );
+    // Undo takes back the Plan it was made on, even after Today has moved to another day.
+    await page.locator("#day-prev").click();
     await undo(page);
     await until(() => planned().length === 0, "undo takes the plan back");
+    assert.equal(docs["p-" + add(today, -1)], undefined, "and writes no Plan for the day shown");
+    await page.locator("#day-next").click();
     await context.clock.setSystemTime(new Date(`${today}T20:00:00Z`));
 
     // Putting an activity back where it came from logs nothing, and is not mistaken for a tap.

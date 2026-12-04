@@ -7,3 +7,8 @@
 **Finding:** `app.js`'s capture guard only intercepts events whose target is a button, field or form. Ctrl/⌘+Z has the page body as its target, so the toast's keyboard Undo ran `store.dispatch` unguarded and threw silently when the tab was read-only, a restore was running or the device was signed out.
 **Learning:** The guard protects controls, not actions; any action reachable from a bare key press needs its own handling of the store's refusal.
 **Prevention:** Run toast Undo callbacks through `runUndo` (catch and toast the message). Hide the toast before running it, or the refusal message is hidden at once.
+
+## 2026-12-04 - Undo closures must capture the document they undo
+**Finding:** A drop on a later time in Today's timeline is saved to that day's Plan, but its toast Undo computed `planId(key())` when it ran. After moving Today to another day within the toast's 12 seconds, Undo removed nothing from the real Plan and saved an empty Plan for the day now shown.
+**Learning:** `key()` and `id()` in `today.js` follow the day on screen, not the day an action was taken on; a deferred callback that reads them targets whatever is shown later.
+**Prevention:** Resolve the document id once, before dispatching, and use that constant in the Undo (as the logged-entry path does with `target`).
