@@ -704,3 +704,29 @@ func TestAnUnreadableBodyIsNotReportedAsTooLarge(t *testing.T) {
 		t.Errorf("a body that really is too large: %d, want 413", rec.Code)
 	}
 }
+
+// The byte quota counts what an account would hold after the write, so a full account can still trim its own data,
+// and a write landing exactly on the limit is accepted.
+func TestByteQuotaCountsTheDocumentBeingReplaced(t *testing.T) {
+	oldBytes := maxBytesPerUser
+	t.Cleanup(func() { maxBytesPerUser = oldBytes })
+	maxBytesPerUser = 100
+
+	c := newTestServer(t).signedInAdmin()
+	pad := func(n int) string { return `{"pad":"` + strings.Repeat("x", n-10) + `"}` } // exactly n bytes
+	if st, out := c.putDoc("d-2026-10-01", pad(100)); st != 200 {
+		t.Fatalf("a document filling the quota exactly = %d %v, want 200", st, out)
+	}
+	if st, out := c.putDoc("d-2026-10-01", pad(100), "If-Match", `"1"`); st != 200 {
+		t.Errorf("rewriting a full account's document at the same size = %d %v, want 200", st, out)
+	}
+	if st, out := c.putDoc("d-2026-10-01", pad(60), "If-Match", `"2"`); st != 200 {
+		t.Errorf("shrinking a document in a full account = %d %v, want 200", st, out)
+	}
+	if st, _ := c.putDoc("d-2026-10-02", pad(41)); st != 413 {
+		t.Errorf("a new document one byte over the quota = %d, want 413", st)
+	}
+	if st, out := c.putDoc("d-2026-10-02", pad(40)); st != 200 {
+		t.Errorf("a new document filling the rest of the quota = %d %v, want 200", st, out)
+	}
+}
