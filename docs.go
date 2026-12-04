@@ -359,8 +359,9 @@ func (s *server) putDoc(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The same field rules as an import or a restore, so what is saved can always be exported and restored. The client
-	// treats this as a refused change and keeps it in Recovery with this message.
-	if err := validateDoc(id, body); err != nil {
+	// treats this as a refused change and keeps it in Recovery with this message. obj is handed over rather than
+	// decoded a second time: a save is the hottest write, and that second decode was half its validation cost.
+	if err := validateDecodedDoc(id, body, obj); err != nil {
 		jsonError(w, http.StatusUnprocessableEntity, "That isn't valid and was not saved: "+err.Error()+".")
 		return
 	}

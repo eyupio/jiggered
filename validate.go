@@ -32,6 +32,15 @@ func validateDoc(id string, raw json.RawMessage) error {
 		}
 		return fmt.Errorf("record contains a number the app cannot represent")
 	}
+	return validateDecodedDoc(id, raw, value)
+}
+
+// validateDecodedDoc is validateDoc for a caller that has already decoded raw into value, a non-nil object; only
+// the decode is skipped, every check is the same.
+func validateDecodedDoc(id string, raw json.RawMessage, value map[string]any) error {
+	if !validDocID(id) || len(raw) > maxBodySize {
+		return fmt.Errorf("unsupported record id or record too large")
+	}
 	if id == "settings" || strings.HasPrefix(id, "t-") {
 		var fields map[string]json.RawMessage
 		json.Unmarshal(raw, &fields)
