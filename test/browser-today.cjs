@@ -100,7 +100,9 @@ runBrowser({ name: "today", portEnv: "JIGGERED_TODAY_PORT" }, async (harness) =>
     /set for today/,
     "the finished checklist stays up for now",
   );
-  assert.equal((await card.locator(".count").textContent()).trim(), "×1");
+  assert.equal((await card.locator('.count [aria-hidden="true"]').textContent()).trim(), "×1");
+  // A bare <b> cannot carry a name, so the count is spoken from text, not an aria-label.
+  assert.equal((await card.locator(".count .sr-only").textContent()).trim(), "1 time logged");
   assert.equal(
     await page.locator("#acts details.act-group button.act", { hasText: name }).count(),
     0,
@@ -146,16 +148,16 @@ runBrowser({ name: "today", portEnv: "JIGGERED_TODAY_PORT" }, async (harness) =>
   assert.equal(await entries(), 1);
   await card.locator('[data-step="1"]').click();
   await saved(page);
-  assert.equal((await card.locator(".count").textContent()).trim(), "×2");
+  assert.equal((await card.locator('.count [aria-hidden="true"]').textContent()).trim(), "×2");
   assert.equal(await entries(), 2);
   await card.locator('[data-step="-1"]').click();
   await saved(page);
-  assert.equal((await card.locator(".count").textContent()).trim(), "×1");
+  assert.equal((await card.locator('.count [aria-hidden="true"]').textContent()).trim(), "×1");
   assert.equal(await entries(), 1);
   await page.locator("#toastbar button", { hasText: "Undo removal" }).click();
   await saved(page);
   assert.equal(
-    (await card.locator(".count").textContent()).trim(),
+    (await card.locator('.count [aria-hidden="true"]').textContent()).trim(),
     "×2",
     "Undo puts the removed one back",
   );
