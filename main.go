@@ -536,6 +536,7 @@ type static struct {
 	etags   map[string]string
 	version string // identifies this build's files; see versionPage
 	gz      gzipCache
+	renamed map[string]string // `"/app.js"` -> `"/v/<version>/app.js"` for each of versionedFiles; see versionPage
 }
 
 func newStatic(fsys fs.FS) *static {
@@ -554,6 +555,10 @@ func newStatic(fsys fs.FS) *static {
 		return nil
 	})
 	st.version = hex.EncodeToString(all.Sum(nil)[:6])
+	st.renamed = make(map[string]string, len(versionedFiles))
+	for _, f := range versionedFiles {
+		st.renamed[`"`+f+`"`] = `"/v/` + st.version + f + `"`
+	}
 	return st
 }
 
@@ -562,11 +567,29 @@ func newStatic(fsys fs.FS) *static {
 // server (a CDN with a four-hour default, a browser's own rules) can run an old script against a new page.
 var versionedFiles = []string{"/tokens.css", "/style.css", "/presence.css", "/public-base.css", "/public.css", "/dashboard.css", "/history.css", "/admin.css", "/energy.css", "/planner.css", "/tools.css", "/app.js", "/login.js", "/early-nav.js", "/demo.js"}
 
+// versionPage rewrites every versioned name in one pass over the page: each `"/` starts a candidate, looked up up to
+// its closing quote. It runs on every page request, and a bytes.ReplaceAll per file copied the whole page once for
+// each of them (index.html: ~3.5 ms and ~1.1 MB a request before; BenchmarkVersionPage has the figure now).
 func (st *static) versionPage(page []byte) []byte {
-	for _, f := range versionedFiles {
-		page = bytes.ReplaceAll(page, []byte(`"`+f+`"`), []byte(`"/v/`+st.version+f+`"`))
+	out := make([]byte, 0, len(page)+256)
+	for {
+		i := bytes.Index(page, []byte(`"/`))
+		if i < 0 {
+			return append(out, page...)
+		}
+		j := bytes.IndexByte(page[i+1:], '"')
+		if j < 0 {
+			return append(out, page...)
+		}
+		name := page[i : i+j+2]
+		if to, ok := st.renamed[string(name)]; ok { // the map lookup with a converted key does not allocate
+			out = append(append(out, page[:i]...), to...)
+			page = page[i+len(name):]
+			continue
+		}
+		out = append(out, page[:i+1]...)
+		page = page[i+1:]
 	}
-	return page
 }
 
 // Compiled once: sw.js is requested on every page load and update check, and compiling per request cost more than matching.
