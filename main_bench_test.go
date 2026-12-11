@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 	"testing/fstest"
@@ -76,5 +77,18 @@ func BenchmarkSaveDocChecks(b *testing.B) {
 		if err := validateDecodedDoc("d-2026-01-05", raw, obj); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func BenchmarkVersionPage(b *testing.B) {
+	page, err := os.ReadFile("web/index.html")
+	if err != nil {
+		b.Fatal(err)
+	}
+	st := newStatic(fstest.MapFS{"app.js": {Data: []byte("x")}})
+	b.SetBytes(int64(len(page)))
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		st.versionPage(page)
 	}
 }
