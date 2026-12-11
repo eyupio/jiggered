@@ -471,7 +471,11 @@ func (s *server) clearSessionCookie(w http.ResponseWriter) {
 
 func (s *server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(cookieName); err == nil {
-		s.db.ExecContext(r.Context(), "DELETE FROM sessions WHERE token_hash = ?", hashToken(c.Value))
+		// A client disconnect mid-request must not leave the session alive server-side:
+		// a leaked cookie would keep working after the user thought they signed out.
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		s.db.ExecContext(ctx, "DELETE FROM sessions WHERE token_hash = ?", hashToken(c.Value))
 	}
 	s.clearSessionCookie(w)
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
