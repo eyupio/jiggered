@@ -594,3 +594,38 @@ func TestCancelFactorSetupPreservesEnabledFactor(t *testing.T) {
 		t.Fatal("cancel changed protection or kept pending secret", enabled, pending)
 	}
 }
+
+// The stored step is a high-water mark, not a list of used codes. Once a later step has been accepted, an earlier one
+// still inside the skew window (an overheard code from the previous thirty seconds) must not open a new sign-in, and a
+// code that finished one sign-in must not finish the next.
+func TestAnAuthenticatorCodeNeverGoesBackwards(t *testing.T) {
+	e := newTestServer(t)
+	c := e.newClient()
+	c.login(adminName, adminPass)
+	secret, _ := enableTestFactor(t, e, c, adminPass) // consumes the current step
+	signIn := func(step int64) int {
+		t.Helper()
+		next := e.newClient()
+		if where := next.login(adminName, adminPass); where != "/login?step=2" {
+			t.Fatalf("password step went to %q", where)
+		}
+		code, err := totpCode(secret, step)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return next.do("POST", "/api/auth/two-step", map[string]string{"code": code})
+	}
+	now := totpStep(time.Now())
+	if st := signIn(now - 1); st != 400 {
+		t.Errorf("a never-used code older than the last accepted step = %d, want 400", st)
+	}
+	if st := signIn(now + 1); st != 200 {
+		t.Fatalf("the next step's code = %d, want 200", st)
+	}
+	if st := signIn(now + 1); st != 400 {
+		t.Errorf("the same code in a second sign-in = %d, want 400", st)
+	}
+	if st := signIn(now); st != 400 {
+		t.Errorf("a code from before the last accepted step = %d, want 400", st)
+	}
+}
