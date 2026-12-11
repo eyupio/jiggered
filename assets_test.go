@@ -133,3 +133,32 @@ func TestEveryStylesheetTheAppPageLinksIsVersionedAndCached(t *testing.T) {
 		}
 	}
 }
+
+// versionPage rewrites in one pass for speed; it must give exactly the text a plain replace of each file in turn
+// gives, on every page that ships and on the edges a page could present.
+func TestVersionPageMatchesAReplaceOfEachFile(t *testing.T) {
+	web, err := fs.Sub(webFS, "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := newStatic(web)
+	plain := func(page []byte) []byte {
+		for _, f := range versionedFiles {
+			page = bytes.ReplaceAll(page, []byte(`"`+f+`"`), []byte(`"/v/`+st.version+f+`"`))
+		}
+		return page
+	}
+	pages := [][]byte{nil, []byte(`"`), []byte(`"/`), []byte(`"/app.js`), []byte(`""/app.js"`), []byte(`"/app.js""/style.css"`), []byte(`x"/nope.js"y"/app.js"`)}
+	fs.WalkDir(web, ".", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(p, ".html") {
+			b, _ := fs.ReadFile(web, p)
+			pages = append(pages, b)
+		}
+		return nil
+	})
+	for _, page := range pages {
+		if got, want := st.versionPage(page), plain(page); !bytes.Equal(got, want) {
+			t.Errorf("versionPage(%.60q) differs from a replace of each file:\n got %.200q\nwant %.200q", page, got, want)
+		}
+	}
+}
