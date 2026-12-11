@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -48,6 +49,31 @@ func TestLoginAndLogout(t *testing.T) {
 	}
 	if st := c.do("GET", "/api/me", nil); st != 401 {
 		t.Errorf("after logout /api/me = %d, want 401", st)
+	}
+}
+
+// Logout must delete the session server-side even if the client's connection is cut mid-request:
+// otherwise a leaked cookie would keep working after the user believed they signed out.
+func TestLogoutDeletesSessionEvenWhenClientDisconnects(t *testing.T) {
+	e := newTestServer(t)
+	c := e.signedInAdmin()
+	base, _ := url.Parse(e.ts.URL)
+	var token string
+	for _, k := range c.hc.Jar.Cookies(base) {
+		if k.Name == cookieName {
+			token = k.Value
+		}
+	}
+	if token == "" {
+		t.Fatal("no session cookie after sign-in")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // simulate a client that has already disconnected
+	r := httptest.NewRequest("POST", "/logout", nil).WithContext(ctx)
+	r.AddCookie(&http.Cookie{Name: cookieName, Value: token})
+	e.s.handleLogout(httptest.NewRecorder(), r)
+	if n := countRows(t, e, "SELECT count(*) FROM sessions WHERE token_hash = ?", hashToken(token)); n != 0 {
+		t.Errorf("session still in the database after logout with a cancelled context (would leave a leaked cookie usable): rows = %d", n)
 	}
 }
 
