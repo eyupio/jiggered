@@ -77,22 +77,27 @@ export function init(ctx) {
       t = todayAnswer(docs, S(), today),
       ahead = aheadAnswer(docs, S(), today),
       w = words();
-    const short = t.shortfall > 0;
+    const short = t.shortfall > 0,
+      overToday = short && !t.committed; // already past the Allowance, with nothing in the Plan to blame
     const todayCard = {
       id: "today",
       ask: "What do I have today?",
       warn: short,
       figure: short ? t.shortfall : t.remaining,
-      unit: short
-        ? `${w.plural} Shortfall in today's Plan`
-        : `${w.plural} Remaining, of ${t.allowance}`,
+      unit: overToday
+        ? `${w.plural} over today's Allowance of ${t.allowance}`
+        : short
+          ? `${w.plural} Shortfall in today's Plan`
+          : `${w.plural} Remaining, of ${t.allowance}`,
       say: !t.checkedIn
         ? `No Check-in yet today. Your Allowance can change when you check in.`
-        : short
-          ? `Today's Plan still needs ${amount(t.committed)}, and today has ${amount(t.allowance - t.spent)} left.${t.recovery ? ` Planned Recovery would give ${t.recovery} back.` : ""}`
-          : t.pending
-            ? `That is after the ${amount(t.committed)} today's Plan still needs.`
-            : `Nothing is left in today's Plan.`,
+        : overToday
+          ? `Today has used ${amount(t.spent)} so far.${t.recovery ? ` Planned Recovery would give ${t.recovery} back.` : ""}`
+          : short
+            ? `Today's Plan still needs ${amount(t.committed)}, and today has ${amount(t.allowance - t.spent)} left.${t.recovery ? ` Planned Recovery would give ${t.recovery} back.` : ""}`
+            : t.pending
+              ? `That is after the ${amount(t.committed)} today's Plan still needs.`
+              : `Nothing is left in today's Plan.`,
       step: !t.checkedIn
         ? ["Check in on Today", "today"]
         : short
