@@ -113,12 +113,8 @@ func validateRecordFields(value map[string]any, episode bool) error {
 		}
 	}
 	for _, field := range timeFields {
-		if v, ok := value[field].(string); ok && v != "" {
-			if _, err := time.Parse("2006-01-02T15:04", v); err != nil {
-				if _, err := time.Parse("2006-01-02T15:04:05", v); err != nil {
-					return fmt.Errorf("%s must be a valid local date and time", field)
-				}
-			}
+		if v, ok := value[field].(string); ok && v != "" && !validLocalDateTime(v) {
+			return fmt.Errorf("%s must be a valid local date and time", field)
 		}
 	}
 	if !episode {
@@ -146,6 +142,19 @@ func validateRecordFields(value map[string]any, episode bool) error {
 		}
 	}
 	return nil
+}
+
+// localDateTimeLayouts are the forms a datetime-local input gives a time in: no offset, to the minute, or to the
+// second when the browser includes seconds. Either is a valid local date and time.
+var localDateTimeLayouts = []string{"2006-01-02T15:04", "2006-01-02T15:04:05"}
+
+func validLocalDateTime(v string) bool {
+	for _, layout := range localDateTimeLayouts {
+		if _, err := time.Parse(layout, v); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // validateDayDoc checks a day (d-) or a plan (p-): a plan's allowance and rows, then the date, the check-in and the
