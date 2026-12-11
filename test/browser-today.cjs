@@ -504,6 +504,36 @@ runBrowser({ name: "today", portEnv: "JIGGERED_TODAY_PORT" }, async (harness) =>
       .evaluate((el) => getComputedStyle(el).transitionDuration),
     "0s",
   );
+  // Already over today's Allowance with no Plan: the Dashboard says so rather than blaming a Plan that needs nothing.
+  await page.goto(base + "/api/me");
+  const overSeed = await page.evaluate(async () => {
+    const now = new Date();
+    const id = `d-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const cur = (await (await fetch("/api/docs")).json())[id];
+    const r = await fetch("/api/docs/" + id, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Requested-With": "jiggered",
+        "If-Match": `"${cur.rev}"`,
+      },
+      body: JSON.stringify({
+        ...cur.body,
+        entries: [
+          { id: "over-1", a: "Long walk", c: 10 },
+          { id: "over-2", a: "Long drive", c: 10 },
+        ],
+      }),
+    });
+    return r.status;
+  });
+  assert.equal(overSeed, 200, "today seeded over its Allowance");
+  await page.goto(base + "/");
+  await saved(page);
+  await page.locator("#t-dashboard").click();
+  const todayCard = page.locator('[data-card="today"]');
+  assert.match(await todayCard.locator(".dash-answer").textContent(), /over today's Allowance/);
+  assert.doesNotMatch(await todayCard.textContent(), /Shortfall in today's Plan|Plan still needs/);
   assert.deepEqual(errors, []);
   console.log(
     "PASS: Today: checklist, check-in/Undo, groups, activity controls, energy ring, per-entry pills/edit/remove/Undo, duplicate names, past days, mobile/dark layouts, view headings, the Dashboard and reduced motion",
