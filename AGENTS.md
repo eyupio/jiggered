@@ -29,48 +29,8 @@ Keep those instructions current when changing the workflow or tooling.
 its terms in code, UI copy and docs, and respect its `_Avoid_` lists. Decisions that are hard to reverse live in
 [docs/adr/](docs/adr/). Update the glossary when a term is settled, not afterwards.
 
-## How it works
+## Rules for every change
 
-- **Storage** (`db.go`): `users`, `docs(user_id, id, body, rev, size, updated_at)`,
-  `sessions(.., user_id, ..)`, `audit_log`, `instance_settings`, `doc_revs(user_id, id, rev)` (the last revision of a
-  deleted doc, so recreating it never reuses a revision; a DELETE with `If-Match` of an older revision gets a 409). Docs are opaque
-  JSON objects per person; the server does not interpret them, the frontend owns
-  their shape. Ids are allow-listed: `d-YYYY-MM-DD`, `p-YYYY-MM-DD`, `e-<digits>`, `settings`,
-  and `t-<slug>` (one document per tool in the Tools tab; `validateToolDoc` only bounds it).
-- **Sync**: the frontend queues _operations_ ("add this entry"), shows the server
-  copy with them applied, and saves with `If-Match: "<rev>"`. A 409 returns the
-  current doc and the operations are replayed on it, so two devices merge. `GET /api/docs` is always the whole account (never a
-  page: omitted docs would look deleted) with a weak ETag over each doc's id, revision, size and save time; a client that
-  holds the current snapshot sends it and gets 304. `sync.js` forgets the tag whenever anything else changes its copy.
-- **Accounts**: created by an admin (temporary password, must be changed before
-  anything else works), by `jiggered user add`, or through verified-email registration when enabled.
-  `/register` and `/login` share the account forms; `/welcome` is the public landing page.
-  Signed-out `/` serves the landing; signed-in `/` serves the private app. The last active
-  admin can't be demoted, disabled or deleted; nobody can do that to themselves
-  through the admin API.
-- **Configuration lives in the database.** `APP_DB` and `APP_ADDR` locate it;
-  `APP_PUBLIC_ORIGIN` and `APP_PUBLIC_INDEXING` are optional overrides of public-page metadata and
-  indexing, which default to on once Admin's public application URL is set (`accounts.no_index` opts out). `APP_USERNAME`, `APP_PASSWORD(_HASH)`,
-  `APP_SECURE_COOKIE`, `APP_TRUST_PROXY`, `APP_PROXY_HOPS` are one-time seeds,
-  read only to fill in what the database lacks; the database wins after that.
-  The tables in `README.md` are the reference: keep them and `.env.example` in
-  step with `loadConfig` and `settings.go`.
-- **Routes use Go 1.22+ method patterns** on the stdlib `http.ServeMux`. No router
-  framework.
-
-## Conventions and gotchas
-
-- **Public pages use `public.go`'s registry.** Page templates live in
-  `web/public/`; keep routes, navigation, sitemap and `llms.txt` in step. `Nav` is the
-  short header label (empty means footer only), `publicFooterGroups` lists every page once,
-  and an unknown address renders `web/public/notfound.html`. Only
-  `publicAssets` (and the `/fonts/` prefix) in `routes()` are served as static
-  files without login; everything else under `web/` sits behind `requireAuth`.
-  The canonical public origin is explicit, and indexing is opt-in.
-- **Pages name their scripts and styles by version** (`/v/<hash>/app.js`, rewritten into `index.html` and `login.html`
-  by `static.versionPage`; relative `import`s stay inside it). Reason: a CDN in front (Cloudflare's default is four
-  hours) kept old files and ran them against a new page. A new top-level script or stylesheet that a page loads must
-  be added to `versionedFiles` in `main.go` and to `SHELL` in `sw.js` (a test checks every stylesheet `index.html` links); `sw.js` is rewritten per build by `static.serviceWorker`.
 - **Writes need the `X-Requested-With: jiggered` header** (in `guard`), and every
   non-GET request is checked against `Sec-Fetch-Site` (`rejectCrossSite`). Frontend
   calls go through `api()` in `web/util.js` or `web/sync.js`, which set the header.
@@ -88,38 +48,25 @@ its terms in code, UI copy and docs, and respect its `_Avoid_` lists. Decisions 
 - **Admin endpoints return account metadata only, never a personal doc body.**
   Shared product defaults (`product_defaults` in `instance_settings`) are intentionally visible to signed-in users;
   edits require admin plus a current ETag and never rewrite existing personal lists.
-- **One browser editing tab owns a Web Lock**; read-only tabs never write cache/outbox/drafts. Restore holds the network queue and pauses dispatch. Baseline-aware edits surface same-field/deleted-record conflicts in Recovery.
-- **Drafts expire after seven days.** Refused operations are retained explicitly in recovery, not presented as saved.
-  Keep persistence acknowledgements distinct from network acknowledgements.
 - **Admin endpoints do not expose personal doc bodies.** There is a test
   (`TestAdminCannotReadAnyonesLogs`); a new admin endpoint must not weaken it. The
   backup download is the one documented exception (it is the whole database).
-- **Tools are self-contained modules** (`web/tools.js` is the launcher; a tool exports `meta` and `mount(ctx, root)`
-  and keeps its own `t-<slug>` document). Fretboard (`web/fretboard.js`, rules in `web/fretboard-model.js`) edits its
-  board with `boardPatch` operations, which merge item by item so two devices never overwrite each other's cards.
-  Add a new tool to `TOOLS` in `tools.js`, `SHELL` in `sw.js`, and its stylesheet to `versionedFiles` if it has one.
-- **The Admin tab does not exist for non-admins**: `app.js` imports `admin.js` and
-  `mount()`s it only while `/api/me` says admin. Keep it out of `index.html`.
 - **Build HTML with the `html` tag in `web/util.js`**, which escapes by default.
   Never concatenate typed text into `innerHTML`.
-- **`web/sw.js` lists every file the app needs** (`SHELL`); a test fails if a module
-  ships without being listed. It must never cache `/api/` or public server-rendered
-  pages.
 - **Dependencies are pure Go** (`modernc.org/sqlite`, `golang.org/x/crypto`). The
   image builds with `CGO_ENABLED=0`; do not add a cgo dependency.
 - **Secrets**: `.env`, `*.db` and `/backups/` are gitignored and excluded from the
   Docker context. Never commit them or a real password hash.
 - This is a personal health log; the README carries a health warning. Keep it.
 
-## Images and releases
+## Read when working in
 
-Pushes to `main` publish `dev` plus a short SHA tag; a `v*` tag publishes
-`latest`, the semver tags and the SHA. `latest` is reserved for releases. Pull
-requests build the image but do not push. The README's tag table is the source
-of truth and must change with `image.yml`.
-
-`cleanup-packages.yml` prunes untagged GHCR versions daily with `.github/scripts/ghcr-prune.sh`. It keeps
-anything tagged, recent, or a child of a kept index, so multi-platform tags keep pulling.
+- Storage, sync, accounts, configuration, routes, images and releases:
+  [docs/agents/architecture.md](docs/agents/architecture.md).
+- `web/`: public pages, versioned assets, the service worker, tabs, drafts, tools, the Admin tab:
+  [docs/agents/frontend.md](docs/agents/frontend.md).
+- Setup, code map, checks, browser scenarios: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Configuration variables and image tags: the tables in `README.md`.
 
 ## Git
 
@@ -132,7 +79,8 @@ Keep this file and every `CLAUDE.md` under 200 lines. This root file is the alwa
 index and the universal rules; the root `CLAUDE.md` imports it, so there is one copy of the rules. A `CLAUDE.md` in a
 subfolder, if one is ever justified by that folder's own tooling, appends scoped context and must never
 contradict or overwrite this file. There is none today: the Go code is one flat
-package; frontend and browser tooling is managed by `test/package.json`.
+package; frontend and browser tooling is managed by `test/package.json`. Detail that applies to one area lives in
+`docs/agents/`, linked from the list above, and loads only when read.
 
 <!-- zoomies-ai-context:start -->
 
