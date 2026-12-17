@@ -470,6 +470,14 @@ func (s *server) clearSessionCookie(w http.ResponseWriter) {
 }
 
 func (s *server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	// Logout is not wrapped in the API guard, so apply the same cross-site test
+	// here. SameSite=Lax ordinarily blocks a cross-site form POST from
+	// carrying the session cookie, but a browser without that protection would
+	// let an attacker's page end a signed-in session.
+	if !s.sameSiteLogin(r) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
 	if c, err := r.Cookie(cookieName); err == nil {
 		// A client disconnect mid-request must not leave the session alive server-side:
 		// a leaked cookie would keep working after the user thought they signed out.
