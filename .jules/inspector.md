@@ -12,3 +12,8 @@
 **Finding:** A drop on a later time in Today's timeline is saved to that day's Plan, but its toast Undo computed `planId(key())` when it ran. After moving Today to another day within the toast's 12 seconds, Undo removed nothing from the real Plan and saved an empty Plan for the day now shown.
 **Learning:** `key()` and `id()` in `today.js` follow the day on screen, not the day an action was taken on; a deferred callback that reads them targets whatever is shown later.
 **Prevention:** Resolve the document id once, before dispatching, and use that constant in the Undo (as the logged-entry path does with `target`).
+
+## 2026-12-18 - Exempt Help panel reopened setup without catching the refusal
+**Finding:** `#help-panel` is exempt from the read-only guard, and its "Review first-use setup" button ran `reopenSetup`, whose settings write threw uncaught in a read-only tab or during a restore. The click switched to Today and said nothing.
+**Learning:** Every selector in the guard's `safe` list is a place where a write handler must handle the store's refusal itself, not only History.
+**Prevention:** Before adding a control to an exempt panel, trace what its click calls; grep `ctx.reopenSetup`-style context callbacks for `store.dispatch` without a try/catch.
