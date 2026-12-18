@@ -18,6 +18,8 @@ const (
 	// maxPendingEmailTokens caps unexpired auth_tokens so an unauthenticated registration
 	// flood cannot grow the table or the outbox without bound.
 	maxPendingEmailTokens = 1000
+	// maxEmailAddressLength is the longest address SMTP allows (RFC 5321 section 4.5.3.1.3).
+	maxEmailAddressLength = 254
 )
 
 func verifiedPasswordTx(ctx context.Context, tx *sql.Tx, a *authInfo) error {
@@ -66,7 +68,7 @@ func (s *server) publicAuthOptions(w http.ResponseWriter, r *http.Request) {
 func normalEmail(v string) (string, error) {
 	v = strings.ToLower(strings.TrimSpace(v))
 	a, err := mail.ParseAddress(v)
-	if err != nil || a.Address != v || len(v) > 254 || strings.ContainsAny(v, "\r\n") {
+	if err != nil || a.Address != v || len(v) > maxEmailAddressLength || strings.ContainsAny(v, "\r\n") {
 		return "", errors.New("Enter a valid email address without a display name.")
 	}
 	return v, nil
