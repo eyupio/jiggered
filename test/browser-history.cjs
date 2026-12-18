@@ -416,6 +416,14 @@ runBrowser({ name: "history", portEnv: "JIGGERED_HISTORY_PORT" }, async (harness
   assert.equal(await reader.locator("#eps .del").count(), before, "nothing was deleted");
   assert.deepEqual(readerErrors, [], "refusing the delete is not an uncaught error");
 
+  // Help is exempt from the read-only guard too, so "Review first-use setup" must refuse the same way.
+  await reader.locator('[data-help=""]').first().click();
+  await reader
+    .locator("#help-panel [data-help-setup]")
+    .evaluate((b) => b.closest("details").setAttribute("open", ""));
+  await reader.locator("#help-panel [data-help-setup]").click();
+  assert.deepEqual(readerErrors, [], "refusing the setup is not an uncaught error");
+
   assert.deepEqual(errors, []);
   console.log(
     `PASS: History search on ${DAYS} days and ${EPISODES} episodes: one update per typed word with "Updating…" shown, correct results, Enter and selects immediate`,

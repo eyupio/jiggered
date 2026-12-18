@@ -1330,9 +1330,14 @@ export function init(ctx) {
   return {
     render,
     reopenSetup() {
-      patchSettings({
-        onboarding: { ...(ctx.store.view("settings")?.onboarding || {}), dismissed: false },
-      });
+      try {
+        patchSettings({
+          onboarding: { ...(ctx.store.view("settings")?.onboarding || {}), dismissed: false },
+        });
+      } catch (error) {
+        ctx.toast(error.message); // Help is exempt from the read-only guard, so the store's refusal arrives here
+        return;
+      }
       onboardingSeen = true;
       open(ctx.today());
     },
