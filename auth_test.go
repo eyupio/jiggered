@@ -52,6 +52,22 @@ func TestLoginAndLogout(t *testing.T) {
 	}
 }
 
+// A cross-site form POST to /logout, carrying the session cookie because the
+// browser didn't enforce SameSite=Lax, must not end the session: the Origin
+// says the request came from somewhere else.
+func TestLogoutRefusesACrossSiteOrigin(t *testing.T) {
+	e := newTestServer(t)
+	c := e.signedInAdmin()
+	resp, _ := c.req("POST", "/logout", nil, "Origin", "https://attacker.example")
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("cross-site logout = %d, want 403", resp.StatusCode)
+	}
+	// The real session is still live after the refusal.
+	if st := c.do("GET", "/api/me", nil); st != 200 {
+		t.Fatalf("after refused logout /api/me = %d, want 200", st)
+	}
+}
+
 // Logout must delete the session server-side even if the client's connection is cut mid-request:
 // otherwise a leaked cookie would keep working after the user believed they signed out.
 func TestLogoutDeletesSessionEvenWhenClientDisconnects(t *testing.T) {
