@@ -35,6 +35,7 @@ jobs:
   cleanup:
     name: Cleanup jiggered
     runs-on: zoomies-linux-x64
+    timeout-minutes: 10
     permissions:
       contents: read
       packages: write
