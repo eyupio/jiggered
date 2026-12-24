@@ -385,6 +385,11 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
     // The activities are listed on a phone too, since tapping one is how it is placed.
     assert.equal(await page.locator("#plan-palette").isVisible(), true);
     assert.ok((await page.locator("#plan-palette .cal-preset").count()) > 5);
+    assert.equal(
+      await page.getByRole("group", { name: "Your saved activities" }).count(),
+      1,
+      "the list of activities is a named group",
+    );
     assert.match(
       await page.locator("#plan-board-help").textContent(),
       /Tap an activity, then a time/,
