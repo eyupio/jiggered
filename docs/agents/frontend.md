@@ -14,6 +14,9 @@ read. The security rules (CSP, the write header, escaping) stay in the root file
   by `static.versionPage`; relative `import`s stay inside it). Reason: a CDN in front (Cloudflare's default is four
   hours) kept old files and ran them against a new page. A new top-level script or stylesheet that a page loads must
   be added to `versionedFiles` in `main.go` and to `SHELL` in `sw.js` (a test checks every stylesheet `index.html` links); `sw.js` is rewritten per build by `static.serviceWorker`.
+- **`index.html` preloads every module `app.js` imports** (`<link rel="modulepreload">`), so the app starts after one
+  round trip of scripts, not one per layer of imports. A new or removed `import` changes that list and
+  `versionedFiles`; `TestTheAppPagePreloadsExactlyTheModulesItImports` says which name is missing.
 - **One browser editing tab owns a Web Lock**; read-only tabs never write cache/outbox/drafts. Restore holds the network queue and pauses dispatch. Baseline-aware edits surface same-field/deleted-record conflicts in Recovery.
 - **Drafts expire after seven days.** Refused operations are retained explicitly in recovery, not presented as saved.
   Keep persistence acknowledgements distinct from network acknowledgements.
