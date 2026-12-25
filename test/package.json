@@ -16,8 +16,8 @@
   },
   "devDependencies": {
     "eslint": "10.17.0",
-    "globals": "17.15.0",
-    "playwright": "1.66.0",
+    "globals": "17.15.1",
+    "playwright": "1.66.1",
     "prettier": "3.10.3",
     "stylelint": "18.2.0"
   }
