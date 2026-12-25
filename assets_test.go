@@ -162,3 +162,47 @@ func TestVersionPageMatchesAReplaceOfEachFile(t *testing.T) {
 		}
 	}
 }
+
+// The page preloads every module app.js imports, directly or through another, so they arrive in one round trip and
+// not one per layer. A module left off is found late again; one that is no longer imported is a wasted download.
+// Each must also be named by version, or the browser would fetch it twice under two addresses.
+func TestTheAppPagePreloadsExactlyTheModulesItImports(t *testing.T) {
+	index, err := fs.ReadFile(webFS, "web/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	preloaded := map[string]bool{}
+	for _, m := range regexp.MustCompile(`<link rel="modulepreload" href="(/[^"]+)"`).FindAllSubmatch(index, -1) {
+		preloaded[string(m[1])] = true
+	}
+	imports := regexp.MustCompile(`(?m)^(?:import|export)\b[^;]*?"\./([a-z-]+\.js)"`)
+	imported := map[string]bool{"/app.js": true}
+	for queue := []string{"/app.js"}; len(queue) > 0; queue = queue[1:] {
+		src, err := fs.ReadFile(webFS, "web"+queue[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range imports.FindAllSubmatch(src, -1) {
+			if name := "/" + string(m[1]); !imported[name] {
+				imported[name] = true
+				queue = append(queue, name)
+			}
+		}
+	}
+	if len(imported) < 20 {
+		t.Fatalf("found only %d modules from app.js: has the way they are imported changed?", len(imported))
+	}
+	for name := range imported {
+		if !preloaded[name] {
+			t.Errorf("app.js imports %s but index.html does not preload it", name)
+		}
+		if !slices.Contains(versionedFiles, name) {
+			t.Errorf("%s is preloaded by index.html but missing from versionedFiles in main.go", name)
+		}
+	}
+	for name := range preloaded {
+		if !imported[name] {
+			t.Errorf("index.html preloads %s but nothing app.js loads imports it", name)
+		}
+	}
+}

@@ -565,7 +565,14 @@ func newStatic(fsys fs.FS) *static {
 // The files a page loads, and the pages that load them, are named with this build's version
 // (/v/<version>/app.js). A changed file therefore always has a new URL, so nothing between the browser and this
 // server (a CDN with a four-hour default, a browser's own rules) can run an old script against a new page.
-var versionedFiles = []string{"/tokens.css", "/style.css", "/presence.css", "/public-base.css", "/public.css", "/dashboard.css", "/history.css", "/admin.css", "/energy.css", "/planner.css", "/tools.css", "/app.js", "/login.js", "/early-nav.js", "/demo.js"}
+var versionedFiles = []string{"/tokens.css", "/style.css", "/presence.css", "/public-base.css", "/public.css", "/dashboard.css", "/history.css", "/admin.css", "/energy.css", "/planner.css", "/tools.css", "/app.js", "/login.js", "/early-nav.js", "/demo.js",
+	// The modules app.js imports, which index.html preloads.
+	"/avatar.js", "/calendar-model.js", "/calendar.js", "/dashboard-model.js", "/editor.js", "/energy-flow.js", "/energy-theme.js",
+	"/findings.js", "/fretboard-model.js", "/fretboard.js", "/history-charts.js", "/history-matrix.js", "/history-model.js", "/picker.js",
+	"/planner-model.js", "/region.js", "/security.js", "/account.js", "/dashboard.js", "/defaults-notice.js", "/device.js",
+	"/episodes.js", "/help.js", "/history.js", "/model.js", "/planner.js", "/profile.js", "/sync.js",
+	"/today.js", "/tools.js", "/tooltips.js", "/util.js", "/view-state.js",
+}
 
 // versionPage rewrites every versioned name in one pass over the page: each `"/` starts a candidate, looked up up to
 // its closing quote. It runs on every page request, and a bytes.ReplaceAll per file copied the whole page once for

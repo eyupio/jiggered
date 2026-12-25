@@ -32,6 +32,43 @@
     <link rel="stylesheet" href="/energy.css" />
     <link rel="stylesheet" href="/planner.css" />
     <link rel="stylesheet" href="/tools.css" />
+    <!-- Every module app.js imports, so they are fetched together. Without this the browser learns of each layer of
+         imports only once the one above it has arrived: three round trips before the app can start. A test keeps
+         this list equal to the imports. -->
+    <link rel="modulepreload" href="/app.js" />
+    <link rel="modulepreload" href="/avatar.js" />
+    <link rel="modulepreload" href="/calendar-model.js" />
+    <link rel="modulepreload" href="/calendar.js" />
+    <link rel="modulepreload" href="/dashboard-model.js" />
+    <link rel="modulepreload" href="/editor.js" />
+    <link rel="modulepreload" href="/energy-flow.js" />
+    <link rel="modulepreload" href="/energy-theme.js" />
+    <link rel="modulepreload" href="/findings.js" />
+    <link rel="modulepreload" href="/fretboard-model.js" />
+    <link rel="modulepreload" href="/fretboard.js" />
+    <link rel="modulepreload" href="/history-charts.js" />
+    <link rel="modulepreload" href="/history-matrix.js" />
+    <link rel="modulepreload" href="/history-model.js" />
+    <link rel="modulepreload" href="/picker.js" />
+    <link rel="modulepreload" href="/planner-model.js" />
+    <link rel="modulepreload" href="/region.js" />
+    <link rel="modulepreload" href="/security.js" />
+    <link rel="modulepreload" href="/account.js" />
+    <link rel="modulepreload" href="/dashboard.js" />
+    <link rel="modulepreload" href="/defaults-notice.js" />
+    <link rel="modulepreload" href="/device.js" />
+    <link rel="modulepreload" href="/episodes.js" />
+    <link rel="modulepreload" href="/help.js" />
+    <link rel="modulepreload" href="/history.js" />
+    <link rel="modulepreload" href="/model.js" />
+    <link rel="modulepreload" href="/planner.js" />
+    <link rel="modulepreload" href="/profile.js" />
+    <link rel="modulepreload" href="/sync.js" />
+    <link rel="modulepreload" href="/today.js" />
+    <link rel="modulepreload" href="/tools.js" />
+    <link rel="modulepreload" href="/tooltips.js" />
+    <link rel="modulepreload" href="/util.js" />
+    <link rel="modulepreload" href="/view-state.js" />
   </head>
   <body class="app-shell app-loading" data-view="dashboard">
     <a class="app-skip" href="#view-heading">Skip to your dashboard</a>
