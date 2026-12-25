@@ -507,7 +507,8 @@ export function init(ctx) {
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const a = $("plan-name").value.trim(),
-      c = Number($("plan-cost").value),
+      costText = $("plan-cost").value,
+      c = costText === "" ? NaN : Number(costText), // Number("") is 0, which would save a free activity
       t = $("plan-time").value;
     const repeat = Number($("plan-repeat").value);
     // One message, about one field: mark it and put the cursor there.
