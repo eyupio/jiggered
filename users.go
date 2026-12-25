@@ -224,6 +224,19 @@ func guardLastAdmin(ctx context.Context, tx *sql.Tx, u *user) error {
 	return nil
 }
 
+// revokePendingSignIns ends every way into the account that is not yet a
+// session: emailed links and half-finished two-factor sign-ins. Changing a
+// password or disabling an account must do this as well as ending sessions, or
+// a link sent beforehand would still let someone in.
+func revokePendingSignIns(ctx context.Context, tx *sql.Tx, userID int64) error {
+	for _, q := range []string{"DELETE FROM auth_tokens WHERE user_id = ?", "DELETE FROM login_challenges WHERE user_id = ?"} {
+		if _, err := tx.ExecContext(ctx, q, userID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // setPassword replaces the password and signs the account out everywhere except
 // the session whose public id is keepSID ("" keeps none).
 func (s *server) setPassword(ctx context.Context, id int64, hash string, mustChange bool, keepSID string) error {
@@ -231,10 +244,8 @@ func (s *server) setPassword(ctx context.Context, id int64, hash string, mustCha
 		if _, err := tx.ExecContext(ctx, "UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?", hash, boolInt(mustChange), id); err != nil {
 			return err
 		}
-		for _, q := range []string{"DELETE FROM auth_tokens WHERE user_id = ?", "DELETE FROM login_challenges WHERE user_id = ?"} {
-			if _, err := tx.ExecContext(ctx, q, id); err != nil {
-				return err
-			}
+		if err := revokePendingSignIns(ctx, tx, id); err != nil {
+			return err
 		}
 		_, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ? AND sid != ?", id, keepSID)
 		return err
@@ -264,10 +275,8 @@ func (s *server) setDisabled(ctx context.Context, id int64, disabled bool) error
 			if err := guardLastAdmin(ctx, tx, u); err != nil {
 				return err
 			}
-			for _, q := range []string{"DELETE FROM auth_tokens WHERE user_id = ?", "DELETE FROM login_challenges WHERE user_id = ?"} {
-				if _, err := tx.ExecContext(ctx, q, id); err != nil {
-					return err
-				}
+			if err := revokePendingSignIns(ctx, tx, id); err != nil {
+				return err
 			}
 			if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ?", id); err != nil {
 				return err
@@ -380,10 +389,8 @@ func (s *server) changePassword(ctx context.Context, a *authInfo, hash, ip, ua s
 	if _, err = tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id=?", a.u.ID); err != nil {
 		return "", time.Time{}, err
 	}
-	for _, q := range []string{"DELETE FROM auth_tokens WHERE user_id=?", "DELETE FROM login_challenges WHERE user_id=?"} {
-		if _, err = tx.ExecContext(ctx, q, a.u.ID); err != nil {
-			return "", time.Time{}, err
-		}
+	if err = revokePendingSignIns(ctx, tx, a.u.ID); err != nil {
+		return "", time.Time{}, err
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO sessions(token_hash,sid,user_id,created_at,last_seen_at,expires_at,ip,user_agent) VALUES(?,?,?,?,?,?,?,?)`, hashToken(token), sid, a.u.ID, now.Unix(), now.Unix(), exp.Unix(), ip, cleanText(ua, maxUserAgentLen)); err != nil {
 		return "", time.Time{}, err
