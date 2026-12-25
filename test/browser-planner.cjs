@@ -339,6 +339,12 @@ runBrowser({ name: "planner", startServer: false }, async (harness) => {
     assert.equal(await page.evaluate(() => document.activeElement.id), "plan-name");
     assert.match(await page.locator("#plan-form-error").textContent(), /name of 1–60 characters/);
     await page.locator("#plan-name").fill("Night shift");
+    // Points left blank are asked for, never saved as a free activity.
+    await page.locator("#plan-cost").fill("");
+    await page.locator("#plan-submit").click();
+    assert.match(await page.locator("#plan-form-error").textContent(), /Points must be a whole/);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "plan-cost");
+    await page.locator("#plan-cost").fill("1");
     await page.locator("#plan-time").fill("23:00");
     await page.locator("#plan-dur").fill("120");
     await page.locator("#plan-submit").click();
