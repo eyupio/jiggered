@@ -234,7 +234,8 @@ runBrowser(
     await page.locator("#two-step-form [type=submit]").click();
     await page.locator("#t-admin").waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator("#t-admin").click();
+    await page.locator("#account-menu summary").click();
+    await page.locator("#menu-admin").click();
     await page.locator("#admin-tab-backups").click();
     await page.locator("#svc-status").waitFor();
     assert.equal(

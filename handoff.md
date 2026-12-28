@@ -2,59 +2,76 @@
 
 ## Objective
 
-Ship the signed-in critique fixes: Today's first run, the desktop energy sidebar,
-the phone ordering and the follow-up polish.
+Finish the deferred signed-in critique follow-ups and keep working through the
+current UI audit backlog. The implementation phase is the remaining P2 polish
+after #193: first the phone navigation/admin bar, then the detached Episode
+symptom error.
 
 ## Current state
 
-- Branch: `fix/signed-in-critique` (merged)
-- PR: [#193](https://github.com/eyupio/jiggered/pull/193), squashed as `4f81a67`
-- Phase: merged into `main` on 2026-11-24; all required checks passed
+- Base: `main` at `06f59da` (includes #193, the energy-and-symptom stages
+  #199–#207 and later dependency and fix merges)
+- Branch: `fix/phone-admin-navigation`
+- PR: [#245](https://github.com/eyupio/jiggered/pull/245)
+- Phase: open, targeted local validation complete; CI and review pending
 
-## Completed
+## Completed on main
 
-- #192 (merged as `6a20c43`) recorded `PRODUCT.md`, `DESIGN.md` and
-  `.impeccable/design.json`, and fixed the public landing, sign-in and recovery
-  pages: field contrast, reset-link account and authenticator handling, no-JS
-  sign-in errors, accessible targets and focus, landing copy, print reveals and
-  a dark Today capture.
-- Today's first-run setup is a compact two-step strip; the Green/Amber/Red
-  check-in is on the first phone screen. Budget and wording moved to Account.
-- The desktop Today sidebar no longer scrolls inside itself; its content scrolls
-  with the page. The poor-sleep switch now sits in the check-in panel, and
-  Starting, Used, Recovered and Remaining stay together.
-- The phone timeline starts closed; "The little things in your day" follows the
-  energy panel. Desktop still opens the timeline once there is something to draw.
-- The energy summary uses the ledger's sign (`Net −2`), and the flow heading says
-  "activity" for one.
-- Browser tests cover the first-screen check-in, the closed phone timeline and
-  the new picker-before-timeline order.
+- #193 (merged as `4f81a67`) led Today with the first-run check-in and activity
+  picker, removed the desktop inner-scroll sidebar, and closed the phone
+  timeline by default.
+- #199–#207 delivered the staged energy planning and symptom diary releases:
+  Today preferences, one-tap capture, plan adjustments, weekly recap, migraine
+  and FND shortcuts, appointment summaries, fictional-week demo and release
+  rehearsal.
+- #238–#244 added recent fixes and dependency updates; the working tree is
+  otherwise clean on the branch base.
+
+## Changes in this PR
+
+- Added an admin-only **Admin** item to the account menu. On phones, where the
+  seven-tab bar had no room for the extra admin tab, the tab is hidden and the
+  menu item opens the same Admin panel. Desktop keeps the Admin tab and also
+  gets the menu shortcut.
+- Tightened the phone tab bar spacing so the remaining labels stay inside the
+  bar at 320 and 390 pixels, while retaining horizontal overflow for enlarged
+  text.
+- Updated the admin, product-improvements and account browser checks to cover
+  the phone menu route and the fitted tab bar.
 
 ## Validation
 
-- `npm --prefix test run check` passes (154 logic tests).
-- The full browser suite passes (`npm --prefix test run browser`).
-- Visual checks at 390×844, 320×700 and 1280×900 in light.
-- The design detector reports only the side-tab treatment DESIGN.md specifies.
-
-## Merge outcome
-
-- PR #193 squashed into `main` as `4f81a67` on 2026-11-24.
-- `test`, `browser`, `image`, CodeQL and the Codex review passed before merge.
-- The remote branch was deleted after the merge.
+- `npm --prefix test run check` passes (179 logic tests, formatting, ESLint and
+  Stylelint).
+- `node test/browser-admin.cjs` passes, including 320/390 phone checks for the
+  hidden Admin tab, the account-menu route and tab-bar fit.
+- `node test/browser-product-improvements.cjs` passes at 320, 375, 768, 960
+  and 1280 pixels.
+- Full Go tests, the full browser suite and CI checks must be confirmed before
+  merge; the handoff will record the result.
 
 ## Outstanding
 
-- Deferred by the critique scope: the seven-tab admin bar (P2) and the detached
-  Episode symptom error (P2).
+- Next actionable P2: the detached Episode symptom error. The validation message
+  still appears in the save bar instead of near the symptom chips; move or
+  mirror it beside the symptom field, mark the fieldset/control invalid, keep
+  focus with the problem, and add a regression check.
+- UI audit backlog from 2026-12-28, in priority order: duplicate quick captures
+  from a double tap on **Something changed**; Today's first activity tile sitting
+  screens below the phone fold; Plan's Today column hiding already-logged
+  activities; Dashboard's 15px colour-only day cells and undersized filters;
+  Spoons-mode copy still saying “points”; note-only Episodes defaulting to
+  **Still going**; **Ended earlier…** hiding the end-time field; and a refused
+  Fretboard save removing the card without an edit-recovery path.
 - The timeline palette remains for the tested drag and tap-to-place path; if it
   is removed later, update `test/browser-calendar.cjs`.
 
 ## Decisions and risks
 
-- Chose to remove the sticky Today sidebar rather than compress the energy card;
-  on a 900px desktop the ring starts below the fold, though the arithmetic stays
-  together and the page scrolls normally.
-- The phone timeline auto-opens only above 760px wide.
-- Budget and points/spoons setup remain in Account; the first-run strip teaches
-  only the two daily actions.
+- Phone Admin lives in the account menu rather than adding another bottom-bar
+  target; desktop keeps both entry points. If the account menu is later
+  reorganised, preserve this phone route.
+- The phone tab bar still scrolls sideways when browser text is enlarged; the
+  default 320–390 widths fit without scrolling.
+- Test fixture data and browser checks remain fictional; no live services or
+  personal records were used.

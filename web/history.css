@@ -92,20 +92,21 @@
   .app-shell #tabs {
     top: auto;
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-    left: 12px;
-    right: 12px;
+    left: var(--space-2);
+    right: var(--space-2);
     margin: 0;
-    padding: var(--space-1-5);
+    gap: var(--space-0-5);
+    padding: var(--space-1-5) var(--space-0-5);
+    overflow-x: auto; /* large text can still scroll the bar sideways instead of clipping labels */
+    scrollbar-width: none;
     box-shadow: 0 6px 30px #203c3120;
   }
-  .app-shell #tabs {
-    gap: var(--space-1);
-    overflow-x: auto; /* an admin's seventh tab scrolls the bar sideways instead of clipping the other labels */
-    scrollbar-width: none;
+  .app-shell #tabs #t-admin {
+    display: none; /* on phones Admin lives in the account menu beside the other shortcuts */
   }
   .app-shell #tabs button {
     flex: 1 0 auto; /* never narrower than its own label */
-    padding: var(--space-2) var(--space-0-5);
+    padding: var(--space-2) var(--space-1);
     min-height: 48px;
     font-size: var(--text-xs);
   }

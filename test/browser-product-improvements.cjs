@@ -119,7 +119,11 @@ runBrowser({ name: "product-improvements", startServer: false }, async (harness)
   }
   for (const width of [320, 375, 768]) {
     const { context, page } = await open({ width, height: 1000 }, "admin");
-    await page.locator("#t-admin").click();
+    if (width > 600) await page.locator("#t-admin").click();
+    else {
+      await page.locator("#account-menu summary").click();
+      await page.locator("#menu-admin").click();
+    }
     await page.locator("#admin-tab-activity").click();
     await page.locator("#audit-person").waitFor();
     assert.equal(
