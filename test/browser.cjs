@@ -31,6 +31,21 @@ runBrowser({ name: "walkthrough", username: "auditadmin" }, async (harness) => {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.locator("#t-admin").waitFor();
   await page.waitForFunction(() => document.querySelector("#sync")?.dataset.state === "saved");
+  // The Episode validation error sits beside the symptom field and clears the sticky desktop tab rail.
+  await page.locator("#t-episode").click();
+  await page.locator("#ep-save").click();
+  await page.locator("#ep-sym-error").filter({ hasText: "Nothing to save yet" }).waitFor();
+  const episodeError = await page.evaluate(() => {
+    const error = document.querySelector("#ep-sym-error").getBoundingClientRect(),
+      tabs = document.querySelector("#tabs").getBoundingClientRect();
+    return { top: error.top, bottom: error.bottom, tabsBottom: tabs.bottom, height: innerHeight };
+  });
+  assert.ok(
+    episodeError.top >= episodeError.tabsBottom && episodeError.bottom <= episodeError.height,
+    "the desktop Episode error is visible below the sticky tab rail: " +
+      JSON.stringify(episodeError),
+  );
+  await page.locator("#t-today").click();
   // Help is searchable, contextual and role aware; tooltips support hover/focus/Escape.
   await page.locator("#other-activity").hover();
   await page.locator("#jiggered-tooltip").waitFor();

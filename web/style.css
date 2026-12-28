@@ -3202,6 +3202,14 @@ input[type="search"] {
 #episode-panel input[type="datetime-local"] {
   min-inline-size: 0;
 }
+#ep-observations {
+  scroll-margin-top: var(--space-4);
+}
+@media (min-width: 601px) {
+  #ep-observations {
+    scroll-margin-top: 96px; /* clears the sticky desktop tab rail */
+  }
+}
 .save-bar {
   display: grid;
   gap: var(--space-2-5);

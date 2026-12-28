@@ -34,6 +34,8 @@ finishes the detached Episode symptom error.
   fieldset.
 - Marked the fieldset invalid and described by the error, moved focus and scroll
   to the fieldset, and cleared the error on the next edit.
+- Added a desktop scroll margin so the error sits below the sticky tab rail
+  after scrolling; covered by the desktop walkthrough.
 - Added phone regression coverage in `test/browser-mobile.cjs` for both empty
   save paths, error visibility and clearing.
 
@@ -43,7 +45,8 @@ finishes the detached Episode symptom error.
   Stylelint).
 - `node test/browser-mobile.cjs` passes, including the new Episode validation
   checks.
-- `node test/browser.cjs` passes.
+- `node test/browser.cjs` passes, including the desktop check that the Episode
+  error sits below the sticky tab rail.
 - `node test/browser-fictional-week.cjs` passes.
 - Full CI checks must be confirmed before merge; the handoff will record the
   result.
