@@ -3,17 +3,16 @@
 ## Objective
 
 Finish the deferred signed-in critique follow-ups and keep working through the
-current UI audit backlog. The implementation phase is the remaining P2 polish
-after #193: first the phone navigation/admin bar, then the detached Episode
-symptom error.
+current UI audit backlog. The phone navigation/admin bar is merged; the next
+phase is the detached Episode symptom error.
 
 ## Current state
 
-- Base: `main` at `06f59da` (includes #193, the energy-and-symptom stages
-  #199–#207 and later dependency and fix merges)
-- Branch: `fix/phone-admin-navigation`
-- PR: [#245](https://github.com/eyupio/jiggered/pull/245)
-- Phase: open, targeted local validation complete; CI and review pending
+- Base: `main` at `06f59da` before this merge (includes #193, the
+  energy-and-symptom stages #199–#207 and later dependency and fix merges)
+- Branch: `fix/phone-admin-navigation` (merged)
+- PR: [#245](https://github.com/eyupio/jiggered/pull/245), squashed as `a3a62d2`
+- Phase: merged into `main` on 2026-12-28; all required checks passed
 
 ## Completed on main
 
@@ -24,10 +23,11 @@ symptom error.
   Today preferences, one-tap capture, plan adjustments, weekly recap, migraine
   and FND shortcuts, appointment summaries, fictional-week demo and release
   rehearsal.
-- #238–#244 added recent fixes and dependency updates; the working tree is
-  otherwise clean on the branch base.
+- #238–#244 added recent fixes and dependency updates.
+- #245 (merged as `a3a62d2`) moved the phone Admin entry into the account menu
+  and fitted the remaining phone tabs at 320–390 pixels.
 
-## Changes in this PR
+## Changes merged in #245
 
 - Added an admin-only **Admin** item to the account menu. On phones, where the
   seven-tab bar had no room for the extra admin tab, the tab is hidden and the
@@ -47,8 +47,17 @@ symptom error.
   hidden Admin tab, the account-menu route and tab-bar fit.
 - `node test/browser-product-improvements.cjs` passes at 320, 375, 768, 960
   and 1280 pixels.
-- Full Go tests, the full browser suite and CI checks must be confirmed before
-  merge; the handoff will record the result.
+- `node test/browser-accounts.cjs` and `node test/browser.cjs` pass.
+- CI `test`, `browser`, `image` and CodeQL checks all passed before merge.
+- Local `go test -race ./...` hit a pre-existing TOTP 30-second-boundary flake
+  in `TestTwoFactorBlocksPasswordOnlyAndRecoveryReplay`; the isolated rerun
+  passed and CI's `test` job passed.
+
+## Merge outcome
+
+- PR #245 squashed into `main` as `a3a62d2` on 2026-12-28.
+- Required checks passed before merge; the remote branch was deleted.
+- The next work item is still unimplemented on `main`.
 
 ## Outstanding
 
