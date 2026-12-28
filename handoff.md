@@ -12,9 +12,8 @@ symptom error.
 - Base: `main` at `06f59da` (includes #193, the energy-and-symptom stages
   #199–#207 and later dependency and fix merges)
 - Branch: `fix/phone-admin-navigation`
-- PR: to be opened from this branch
-- Phase: implementation and targeted local validation complete; CI and review
-  pending
+- PR: [#245](https://github.com/eyupio/jiggered/pull/245)
+- Phase: open, targeted local validation complete; CI and review pending
 
 ## Completed on main
 
