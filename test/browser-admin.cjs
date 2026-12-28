@@ -98,6 +98,27 @@ runBrowser(
             false,
             section + " overflow " + width + " " + theme,
           );
+          if (width <= 390) {
+            const phoneTabs = await page.evaluate(() => {
+              const bar = document.querySelector("#tabs"),
+                bounds = bar.getBoundingClientRect(),
+                hidden = (el) => getComputedStyle(el).display === "none",
+                buttons = [...bar.querySelectorAll("button")].filter((b) => !hidden(b));
+              return {
+                adminHidden: hidden(document.querySelector("#t-admin")),
+                overflow: bar.scrollWidth > bar.clientWidth + 1,
+                outside: buttons
+                  .filter((b) => {
+                    const r = b.getBoundingClientRect();
+                    return r.left < bounds.left - 1 || r.right > bounds.right + 1;
+                  })
+                  .map((b) => b.textContent.trim()),
+              };
+            });
+            assert.equal(phoneTabs.adminHidden, true, `admin tab hidden at ${width}`);
+            assert.equal(phoneTabs.overflow, false, `phone tab bar fits at ${width}`);
+            assert.deepEqual(phoneTabs.outside, [], `all phone tabs are reachable at ${width}`);
+          }
           if (
             shots &&
             ((width === 1440 && theme === "light") || (width === 390 && theme === "dark"))
@@ -190,6 +211,19 @@ runBrowser(
     await page.locator("#brand-home").click();
     assert.equal(await page.locator("#t-dashboard").getAttribute("aria-selected"), "true");
     assert.equal(await page.locator("#dashboard-panel").isVisible(), true);
+    assert.equal(
+      await page.locator("#t-admin").isVisible(),
+      false,
+      "admin tab is in the menu on phones",
+    );
+    await page.locator("#account-menu summary").click();
+    assert.equal(await page.locator("#menu-admin").isVisible(), true);
+    await page.locator("#menu-admin").click();
+    assert.equal(await page.locator("#admin-panel").isVisible(), true);
+    assert.equal(await page.locator("#admin-tab-people").getAttribute("aria-selected"), "true");
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    assert.equal(await page.locator("#t-admin").isVisible(), true, "admin tab returns on desktop");
+    await page.locator("#t-dashboard").click();
     await page.locator("#t-admin").click();
     assert.equal(await page.locator("#admin-tab-people").getAttribute("aria-selected"), "true");
     assert.deepEqual(errors, []);

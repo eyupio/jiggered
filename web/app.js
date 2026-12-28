@@ -600,6 +600,7 @@ function fatal(text, { retry = false } = {}) {
         delete views.admin;
         if (open) go("dashboard");
       }
+      $("menu-admin").hidden = !views.admin;
     }));
 
   // Roles can change while the app is open (an admin promotes or demotes you, resets your password, removes you).
