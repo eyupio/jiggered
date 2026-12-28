@@ -11,9 +11,8 @@ finishes the detached Episode symptom error.
 - Base: `main` at `614d5da` (includes #193, the energy-and-symptom stages
   #199–#207, #238–#244 and #245)
 - Branch: `fix/episode-symptom-error`
-- PR: to be opened from this branch
-- Phase: implementation and targeted local validation complete; CI and review
-  pending
+- PR: [#246](https://github.com/eyupio/jiggered/pull/246)
+- Phase: open, targeted local validation complete; CI and review pending
 
 ## Completed on main
 
@@ -78,4 +77,4 @@ finishes the detached Episode symptom error.
 
 - #245 squashed into `main` as `a3a62d2` on 2026-12-28; the remote branch was
   deleted.
-- This PR (# to be assigned) is not merged yet.
+- This PR (#246) is not merged yet.
