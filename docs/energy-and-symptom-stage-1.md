@@ -1,6 +1,6 @@
 # Energy and symptoms Stage 1 baseline
 
-The [implementation handoff](https://github.com/eyupio/jiggered/blob/docs/energy-and-symptom-handoff/docs/energy-and-symptom-handoff.md) defines the stages. It was read from the head of [PR #199](https://github.com/eyupio/jiggered/pull/199) at `141e901ec165b3e8584c24d594a2d02afbaaac0f`. This stage branches from `main` at `32559e15d4d65618320d13dec9ae6fa11aaa9c09` as `docs/energy-and-symptom-stage-1`. The Stage 1 PR identifies the reviewed head. Stage 1 contributes design evidence and test data. Production behaviour belongs to the implementation stages.
+The [implementation handoff](energy-and-symptom-handoff.md) defines the stages. It was read from the head of [PR #199](https://github.com/eyupio/jiggered/pull/199) at `141e901ec165b3e8584c24d594a2d02afbaaac0f`. This stage branches from `main` at `32559e15d4d65618320d13dec9ae6fa11aaa9c09` as `docs/energy-and-symptom-stage-1`. The Stage 1 PR identifies the reviewed head. Stage 1 contributes design evidence and test data. Production behaviour belongs to the implementation stages.
 
 ## Baseline journey
 
