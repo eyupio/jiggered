@@ -198,11 +198,30 @@ runBrowser({ name: "mobile", portEnv: "JIGGERED_MOBILE_PORT" }, async (harness) 
     "no horizontal overflow on History",
   );
 
-  // 6. An offline episode save, then the connection returns while the page reloads: the save may finish before the
+  // 6. An empty Episode save puts the missing-symptom error beside the symptom field, not in the bottom bar.
+  await page.locator("#t-episode").click();
+  await page.locator("#ep-save").click();
+  await page.locator("#ep-sym-error").filter({ hasText: "Nothing to save yet" }).waitFor();
+  assert.equal(await page.locator("#ep-sym-error").isVisible(), true);
+  assert.equal(await page.locator("#ep-observations").getAttribute("aria-invalid"), "true");
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "ep-observations");
+  assert.equal(await page.locator("#eptoast").textContent(), "");
+  const symErrorBox = await page.locator("#ep-sym-error").boundingBox();
+  assert.ok(
+    symErrorBox && symErrorBox.y >= 0 && symErrorBox.y + symErrorBox.height <= 812,
+    "the symptom error is visible in the phone viewport",
+  );
+  await page.locator("#ep-notes").fill(" ");
+  await page.locator("#ep-save").click();
+  await page.locator("#ep-sym-error").filter({ hasText: "Tick at least one symptom" }).waitFor();
+  assert.equal(await page.locator("#ep-observations").getAttribute("aria-invalid"), "true");
+
+  // 7. An offline episode save, then the connection returns while the page reloads: the save may finish before the
   // form has restored its draft, and it must still end with a confirmation (and the note must reach the server).
   const context = page.context();
-  await page.locator("#t-episode").click();
   await page.locator("#ep-notes").fill("Saved while offline, confirmed after reload");
+  assert.equal(await page.locator("#ep-sym-error").isVisible(), false);
+  assert.equal(await page.locator("#ep-observations").getAttribute("aria-invalid"), null);
   await context.setOffline(true);
   await page.locator("#ep-save").click();
   await page.locator("#eptoast").filter({ hasText: "queued on this device" }).waitFor();

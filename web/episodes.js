@@ -117,6 +117,19 @@ export function init(ctx) {
   const TAB_NAMES = { history: "History", today: "Today", plan: "Plan", account: "Account" };
   const form = $("epform"),
     drafts = ctx.drafts;
+  const observations = $("ep-observations"),
+    symError = $("ep-sym-error");
+  const setSymProblem = (text = "") => {
+    symError.textContent = text;
+    symError.hidden = !text;
+    if (text) observations.setAttribute("aria-invalid", "true");
+    else observations.removeAttribute("aria-invalid");
+  };
+  const showSymProblem = (text) => {
+    setSymProblem(text);
+    observations.focus({ preventScroll: true });
+    observations.scrollIntoView({ block: "start" });
+  };
   const slot = () => (editing ? `episode-edit:${editing}` : "episode-new");
   const picked = (name) =>
     [...form.querySelectorAll(`input[name=${name}]:checked`)].map((i) => i.value);
@@ -271,6 +284,7 @@ export function init(ctx) {
     $("ep-dur").value = current;
   }
   function fill(value) {
+    setSymProblem();
     $("ep-shortcut-status").textContent = "";
     const ep = readableEpisode(value);
     chipsKey = "";
@@ -432,6 +446,7 @@ export function init(ctx) {
     // A complaint is about the form as it was: once it is being corrected it goes, rather than turning green.
     if ($("eptoast").classList.contains("err")) $("eptoast").textContent = "";
     $("eptoast").classList.remove("err");
+    setSymProblem();
     if (ticket && ctx.store.outcome(ticket.n) === "failed") ticket = submitted = null;
     dirty = true;
     remember();
@@ -519,7 +534,7 @@ export function init(ctx) {
     $("eptoast").classList.remove("err");
     if (ticket) return;
     if (!editing && !dirty)
-      return note("Nothing to save yet. Tick what you noticed or add a note.");
+      return showSymProblem("Nothing to save yet. Tick what you noticed or add a note.");
     const value = body();
     if (
       !editing &&
@@ -527,10 +542,12 @@ export function init(ctx) {
       !value.notes.trim() &&
       !value.changeFromUsual &&
       !Object.keys(extraFields).some((key) => value[key])
-    )
-      return note(
+    ) {
+      showSymProblem(
         "Tick at least one symptom or write a note, so this episode means something later.",
       );
+      return;
+    }
     if (!value.duration && !timingOptional()) {
       note("Choose how long it lasted, or Still going if it hasn't stopped.");
       durProblem("Choose how long it lasted, or Still going.");

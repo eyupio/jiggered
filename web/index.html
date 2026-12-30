@@ -555,8 +555,9 @@
               <label class="legend" id="ep-when-label" for="ep-when">When it started</label
               ><input type="datetime-local" id="ep-when" required />
             </div>
-            <fieldset id="ep-observations">
+            <fieldset id="ep-observations" tabindex="-1" aria-describedby="ep-sym-error">
               <legend>What you noticed</legend>
+              <p class="hint err" id="ep-sym-error" role="alert" hidden></p>
               <label class="field chip-search" id="ep-sym-q-row" hidden
                 ><span class="sr-only">Search symptoms</span
                 ><input
