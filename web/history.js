@@ -775,7 +775,7 @@ export function init(ctx) {
       ${x.episodeImpact ? html`<span class="meta">Impact · ${x.episodeImpact}</span>` : ""}
       ${x.recoveredAt || x.recoveryNote ? html`<span class="meta">Recovery · ${[x.recoveredAt && fmtWhen(x.recoveredAt, L), x.recoveryNote].filter(Boolean).join(" · ")}</span>` : ""}
       ${(adjustments.get(id) || []).map((label) => html`<span class="meta">Linked plan adjustment · ${label}</span>`)}
-      <span class="actions"><button class="x edit" data-id="${id}">Edit</button> <button class="x del" data-id="${id}">Delete</button></span></div>`,
+      <span class="actions"><button class="x edit" data-id="${id}" aria-label="Edit episode, ${formatEpisodeTime(x, L)}">Edit</button> <button class="x del" data-id="${id}" aria-label="Delete episode, ${formatEpisodeTime(x, L)}">Delete</button></span></div>`,
       )}`,
     );
     $("more-eps").hidden = eps.length <= episodesShown;
