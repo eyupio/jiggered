@@ -160,7 +160,7 @@ func (s *server) registerAccount(w http.ResponseWriter, r *http.Request) {
 			serverError(w, r, err)
 			return
 		}
-		s.queueAccountMail(cfg, email, "Verify your Jiggered account", "Confirm your email to start using Jiggered. The link works once and expires in 30 minutes.\n\nDidn't ask for this? Ignore this email; no account will be created.", "verify", token)
+		s.enqueueAccountMail(email, "Verify your Jiggered account", "Confirm your email to start using Jiggered. The link works once and expires in 30 minutes.\n\nDidn't ask for this? Ignore this email; no account will be created.", "verify", token)
 	}
 	genericEmailResponse(w)
 }
@@ -207,16 +207,13 @@ func (s *server) forgotPassword(w http.ResponseWriter, r *http.Request) {
 				serverError(w, r, e)
 				return
 			}
-			s.queueAccountMail(cfg, email, "Reset your Jiggered password", "A password reset was requested for your Jiggered account. The link works once and expires in 30 minutes. If two-step verification is on, you will also need your authenticator or a recovery code.\n\nDidn't ask for this? Ignore this email: your password has not changed.", "reset", token)
+			s.enqueueAccountMail(email, "Reset your Jiggered password", "A password reset was requested for your Jiggered account. The link works once and expires in 30 minutes. If two-step verification is on, you will also need your authenticator or a recovery code.\n\nDidn't ask for this? Ignore this email: your password has not changed.", "reset", token)
 		}
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		serverError(w, r, err)
 		return
 	}
 	genericEmailResponse(w)
-}
-func (s *server) queueAccountMail(cfg serviceSettings, to, subject, body, kind, token string) {
-	s.enqueueAccountMail(to, subject, body, kind, token)
 }
 func (s *server) verifyEmailToken(w http.ResponseWriter, r *http.Request) {
 	if !s.authPublic(w, r) {
@@ -483,7 +480,7 @@ func (s *server) requestRecoveryEmail(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, err)
 		return
 	}
-	s.queueAccountMail(cfg, email, "Verify your Jiggered recovery email", "Confirm this email address as the recovery address for your Jiggered account. It replaces any address you verified before. The link works once and expires in 30 minutes.\n\nDidn't ask for this? Ignore this email.", "verify", token)
+	s.enqueueAccountMail(email, "Verify your Jiggered recovery email", "Confirm this email address as the recovery address for your Jiggered account. It replaces any address you verified before. The link works once and expires in 30 minutes.\n\nDidn't ask for this? Ignore this email.", "verify", token)
 	message := "A verification link is on its way to " + email + ". It works once and expires in 30 minutes."
 	if len(current) > 0 {
 		message += " Your current address stays active until this one is verified."
