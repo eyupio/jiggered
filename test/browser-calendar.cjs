@@ -599,6 +599,29 @@ runBrowser({ name: "calendar", startServer: false }, async (harness) => {
     await until(() => logged().length === count + 1, "a tap still logs it");
     assert.equal(logged().at(-1).dur, undefined);
 
+    // Undo, and the Undo of that, belong to the day that was logged on, not the day shown by then.
+    const before = add(today, -1);
+    await page.locator("#day-prev").click();
+    await undo(page);
+    await until(() => logged().length === count, "undo takes the tap back from its own day");
+    await undo(page);
+    await until(() => logged().length === count + 1, "and undoing the removal puts it back there");
+    assert.equal(docs["d-" + before], undefined, "nothing is written to the day shown");
+    await page.locator("#day-next").click();
+
+    // The same holds for a planned block changed from the right-click menu.
+    const rows = () => docs["p-" + today].body.entries;
+    const plannedCount = rows().length;
+    await show(page, T);
+    await block(page, "plan:p1", T).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Duplicate" }).click();
+    await until(() => rows().length === plannedCount + 1, "a planned block is duplicated");
+    await page.locator("#day-prev").click();
+    await undo(page);
+    await until(() => rows().length === plannedCount, "undo takes the copy off its own Plan");
+    assert.equal(docs["p-" + before], undefined, "and writes no Plan for the day shown");
+    await page.locator("#day-next").click();
+
     // The keyboard works on logged blocks too, with one Undo for the run.
     await show(page, T);
     await block(page, "log:l1", T).focus();
