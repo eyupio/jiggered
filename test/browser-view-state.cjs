@@ -473,6 +473,15 @@ runBrowser({ name: "view-state", startServer: false }, async (harness) => {
     openedDate,
   );
   await page.locator("#t-history").click();
+  // Every row has the same two words on its buttons, so their names say which episode.
+  for (const [action, word] of [
+    ["edit", "Edit"],
+    ["del", "Delete"],
+  ])
+    assert.match(
+      await page.locator(`#eps .${action}`).first().getAttribute("aria-label"),
+      new RegExp(`^${word} episode, .*\\d`),
+    );
   await page.locator("#eps .edit").first().click();
   await page.locator("#ep-notes").fill("unfinished edit");
   await reload();
