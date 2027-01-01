@@ -11,6 +11,10 @@ import (
 	"github.com/eyupio/jiggered/internal/qr"
 )
 
+// challengeCookiePath is the only endpoint that reads the two-step challenge cookie, so the cookie
+// is scoped there and the browser never attaches it to any other request.
+const challengeCookiePath = "/api/auth/two-step"
+
 // A code advances the stored step atomically. Recovery codes are single-use hashes.
 func (s *server) consumeFactor(ctx context.Context, tx *sql.Tx, id int64, code string, optional bool) error {
 	var secret string
@@ -81,7 +85,9 @@ func (s *server) beginTwoFactor(w http.ResponseWriter, r *http.Request, u *user,
 	if err = tx.Commit(); err != nil {
 		return false, err
 	}
-	http.SetCookie(w, &http.Cookie{Name: "jiggered_challenge", Value: token, Path: "/", MaxAge: 300, HttpOnly: true, Secure: s.settings().SecureCookie, SameSite: http.SameSiteStrictMode})
+	// Scoped to the endpoint that consumes it: the browser never sends this short-lived cookie elsewhere,
+	// so a stray log, mirror or future handler that reads cookies cannot see it.
+	http.SetCookie(w, &http.Cookie{Name: "jiggered_challenge", Value: token, Path: challengeCookiePath, MaxAge: 300, HttpOnly: true, Secure: s.settings().SecureCookie, SameSite: http.SameSiteStrictMode})
 	http.Redirect(w, r, "/login?step=2", http.StatusSeeOther)
 	return true, nil
 }
@@ -172,7 +178,7 @@ func (s *server) finishTwoFactor(w http.ResponseWriter, r *http.Request) {
 	giveUser()
 	s.userLimit.reset(name)
 	s.setSessionCookie(w, token, exp)
-	http.SetCookie(w, &http.Cookie{Name: "jiggered_challenge", Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.settings().SecureCookie, SameSite: http.SameSiteStrictMode})
+	http.SetCookie(w, &http.Cookie{Name: "jiggered_challenge", Value: "", Path: challengeCookiePath, MaxAge: -1, HttpOnly: true, Secure: s.settings().SecureCookie, SameSite: http.SameSiteStrictMode})
 	s.audit(r.Context(), name, "login", name, "two-step verified", s.clientIP(r))
 	writeJSON(w, 200, map[string]string{"message": "Signed in."})
 }

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -99,6 +101,37 @@ func TestTwoFactorBlocksPasswordOnlyAndRecoveryReplay(t *testing.T) {
 	e.s.db.QueryRow(`SELECT count(*) FROM recovery_codes`).Scan(&left)
 	if left != 8 {
 		t.Fatal(left)
+	}
+}
+
+// The two-step challenge cookie is only read at POST /api/auth/two-step, so it is scoped there: the browser never
+// sends it to any other same-origin request.
+func TestTwoFactorChallengeCookieIsScopedToItsEndpoint(t *testing.T) {
+	e := newTestServer(t)
+	c := e.newClient()
+	c.login(adminName, adminPass)
+	enableTestFactor(t, e, c, adminPass)
+
+	next := e.newClient()
+	form := url.Values{"username": {adminName}, "password": {adminPass}}
+	req, _ := http.NewRequest("POST", next.base+"/login", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := next.hc.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	var challenge *http.Cookie
+	for _, k := range resp.Cookies() {
+		if k.Name == "jiggered_challenge" {
+			challenge = k
+		}
+	}
+	if challenge == nil {
+		t.Fatal("no jiggered_challenge cookie set after a password accepted for a two-step account")
+	}
+	if challenge.Path != "/api/auth/two-step" {
+		t.Errorf("challenge cookie Path = %q, want %q so the browser never attaches it to other requests", challenge.Path, "/api/auth/two-step")
 	}
 }
 func TestTwoFactorChallengeExpiresAndPasswordResetInvalidates(t *testing.T) {
