@@ -170,8 +170,8 @@ export function init(ctx) {
 
   const key = () => viewDate ?? ctx.today();
   const id = () => dayId(key());
-  const day = () => {
-    const d = readableDay(ctx.store.view(id()), key());
+  const day = (date = key()) => {
+    const d = readableDay(ctx.store.view(dayId(date)), date);
     return { ...d, entries: identifyEntries(d.entries) };
   };
   // Each change is an operation on the day, stamped with the budget in force so history keeps its own numbers.
@@ -182,7 +182,7 @@ export function init(ctx) {
       type,
       arg,
       before,
-      original: ctx.store.view(id()),
+      original: ctx.store.view(target),
       stamp: {
         budget: S.budget,
         sleepPenalty: S.sleepPenalty,
@@ -330,21 +330,22 @@ export function init(ctx) {
   );
   $("sleep").addEventListener("change", (e) => op("setPoorSleep", e.target.checked));
   const logOne = (x) => {
+    const date = key(); // Undo may run after Today has moved to another day
     const entry = {
       id: uid(),
       a: x.a,
       c: x.c,
-      t: key() !== ctx.today() ? $("act-time").value : hhmm(new Date()),
+      t: date !== ctx.today() ? $("act-time").value : hhmm(new Date()),
     };
     op("addEntry", entry);
     // The balance can be screens away on a phone, so say what happened where the finger is.
-    ctx.toast(`Logged ${x.a}.`, { label: "Undo", fn: () => removeEntry(entry) });
+    ctx.toast(`Logged ${x.a}.`, { label: "Undo", fn: () => removeEntry(entry, date) });
   };
   // Takes the latest entry of that name off the day (what "−" does), with the same Undo as the entries list.
-  function removeEntry(entry) {
-    const index = day().entries.findIndex((x) => x.id === entry.id),
-      target = id();
-    op("removeEntry", entry);
+  function removeEntry(entry, date = key()) {
+    const index = day(date).entries.findIndex((x) => x.id === entry.id),
+      target = dayId(date);
+    op("removeEntry", entry, undefined, target);
     ctx.toast("Activity removed.", {
       label: "Undo removal",
       fn: () => ctx.store.dispatch({ id: target, type: "restoreEntry", arg: { entry, index } }),
@@ -447,15 +448,16 @@ export function init(ctx) {
         row = find();
       if (!row) return;
       const target = id(),
+        plan = planId(key()),
         // A planned row lives in the day's plan document, a logged one in the day itself.
         change = (type, arg, before) =>
           planned
             ? ctx.store.dispatch({
-                id: planId(key()),
+                id: plan,
                 type,
                 arg,
                 before,
-                original: ctx.store.view(planId(key())),
+                original: ctx.store.view(plan),
               })
             : op(type, arg, before, target);
       showEntryMenu({
