@@ -279,12 +279,17 @@ func storeDocTx(ctx context.Context, tx *sql.Tx, userID int64, id string, body [
 	if err := tx.QueryRowContext(ctx, "SELECT count(*), COALESCE(sum(size), 0) FROM docs WHERE user_id = ?", userID).Scan(&count, &total); err != nil {
 		return 0, nil, err
 	}
-	var identities int
-	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM (SELECT id FROM docs WHERE user_id=? UNION SELECT id FROM doc_revs WHERE user_id=?)", userID, userID).Scan(&identities); err != nil {
-		return 0, nil, err
-	}
-	if !exists && floor == 0 && identities >= maxDocIdentitiesPerUser {
-		return 0, nil, errDocLimit
+	// Only a never-used id can take the account over this limit, so only then is every id it has ever had
+	// listed and deduplicated. Nearly every save changes a document that is already there, and for those
+	// this was most of the time the one database connection was held.
+	if !exists && floor == 0 {
+		var identities int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM (SELECT id FROM docs WHERE user_id=? UNION SELECT id FROM doc_revs WHERE user_id=?)", userID, userID).Scan(&identities); err != nil {
+			return 0, nil, err
+		}
+		if identities >= maxDocIdentitiesPerUser {
+			return 0, nil, errDocLimit
+		}
 	}
 	if !exists && int(count) >= maxDocsPerUser {
 		return 0, nil, errDocLimit
