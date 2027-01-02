@@ -188,8 +188,10 @@ export function historyInsights(docs, S, today, filters = {}, records) {
     };
   const span = Math.round(ordinal(to) - ordinal(from)) + 1;
   const selected = selectHistoryFrom(prepared.days, prepared.episodes, { ...filters, from, to });
-  selected.days = selected.days.filter((d) => validDate(d.date));
-  selected.episodes = selected.episodes.filter(([, e]) => validDate(episodeWhen(e).slice(0, 10)));
+  const validDay = (d) => validDate(d.date),
+    validEpisode = ([, e]) => validDate(episodeWhen(e).slice(0, 10));
+  selected.days = selected.days.filter(validDay);
+  selected.episodes = selected.episodes.filter(validEpisode);
   const { days, episodes } = selected;
   const previousTo = addDays(from, -1),
     previousFrom = addDays(from, -span);
@@ -199,7 +201,7 @@ export function historyInsights(docs, S, today, filters = {}, records) {
     to: previousTo,
   });
   const metrics = measure(days, episodes, S),
-    prior = measure(previous.days, previous.episodes, S);
+    prior = measure(previous.days.filter(validDay), previous.episodes.filter(validEpisode), S);
   // At most 60 buckets regardless of account size. Each record is visited once.
   const bucketDays = Math.ceil(span / 60),
     buckets = Array.from({ length: Math.ceil(span / bucketDays) }, (_, i) => {

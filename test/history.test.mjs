@@ -244,6 +244,34 @@ test("invalid or reversed dates are rejected and valid calendars span DST correc
   assert.equal(historyInsights({}, DEFAULTS, "2026-03-31", { from: "2026-03-27" }).span, 5);
 });
 
+test("previous-period comparisons exclude invalid calendar dates and keep valid controls", () => {
+  const docs = {
+    "d-2026-02-26": day("green", [activity("Walk", 1)]),
+    "d-2026-02-30": day("red", [activity("Work", 50)]),
+    "d-2026-03-01": day("amber", [activity("Work", 3)]),
+    "d-2026-03-02": day("green", [activity("Walk", 2)]),
+    "d-2026-03-05": day("red", [activity("Work", 4)]),
+    "e-1": episode("2026-02-28T09:00", ["Fatigue"]),
+    "e-2": episode("2026-02-30T09:00", ["Invalid"]),
+  };
+  const untouched = structuredClone(docs);
+  const d = historyInsights(docs, DEFAULTS, "2026-03-05", {
+    from: "2026-03-02",
+    to: "2026-03-05",
+  });
+  assert.equal(d.previousFrom, "2026-02-26");
+  assert.equal(d.previousTo, "2026-03-01");
+  assert.equal(d.prior.checked, 2);
+  assert.equal(d.prior.logged, 2);
+  assert.equal(d.prior.episodes, 1);
+  assert.equal(d.prior.spent, 4);
+  assert.equal(d.prior.avgUsed, 2);
+  assert.equal(d.metrics.checked, 2);
+  assert.equal(d.metrics.logged, 2);
+  assert.equal(d.metrics.episodes, 0);
+  assert.deepEqual(docs, untouched);
+});
+
 test("sleep samples only use checked-in days and describe the unmarked group separately", () => {
   const docs = {
     "d-2026-09-28": day("red", [], { poorSleep: true }),
